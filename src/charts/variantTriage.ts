@@ -1,0 +1,62 @@
+import type { LookupClade, U5AtlasData } from '../types';
+import { escapeHtml, fmtYear } from './ltt';
+
+export function initVariantTriage(data: U5AtlasData, onZoom: (c: string) => void) {
+  const ladderEl = document.getElementById('u5b1d-ladder');
+  const barsEl = document.getElementById('var-stats-bars');
+  const trapsEl = document.getElementById('var-traps-table');
+  const input = document.getElementById('variant-search-input') as HTMLInputElement | null;
+  const out = document.getElementById('variant-search-results');
+
+  if (ladderEl) {
+    ladderEl.innerHTML = `<div class="table-scroll"><table class="data-table"><thead><tr><th>Clade</th><th>Global / IE</th><th>Formed &rarr; TMRCA</th><th>Defining Mutations</th></tr></thead><tbody>${data.u5b1d_ladder.map((st) => `<tr>
+      <td><button type="button" class="clade-link-btn" data-lz="${escapeHtml(st.clade)}">${escapeHtml(st.clade)}</button></td>
+      <td>${st.global_testers.toLocaleString()} / <strong>${st.ie_count}</strong></td>
+      <td>${fmtYear(st.formed_mean)} &rarr; ${fmtYear(st.tmrca_mean)}</td>
+      <td><div style="display:flex;flex-wrap:wrap;gap:0.3rem;">${st.own_variants.length ? st.own_variants.map((v) => {
+        const isBack = Boolean(v.is_back_mutation || v.name.includes('!'));
+        const isFast = v.rate_class.toLowerCase() === 'fast' || v.region.toLowerCase().startsWith('hvr');
+        return `<span class="${isBack || isFast ? 'badge-warn' : 'badge-neutral'}" style="font-family:var(--font-mono);font-size:0.72rem;">${escapeHtml(v.name)} · ${escapeHtml(v.region)}${isBack ? ' (Back-mut!)' : ''}</span>`;
+      }).join('') : '<span class="muted">—</span>'}</div></td>
+    </tr>`).join('')}</tbody></table></div>`;
+    ladderEl.querySelectorAll<HTMLButtonElement>('[data-lz]').forEach((b) => { b.onclick = () => onZoom(b.dataset.lz!); });
+  }
+
+  if (barsEl) {
+    const vs = data.variant_stats;
+    const tot = Math.max(1, vs.total_own_variants);
+    const cols: Record<string, string> = { Coding: '#0f766e', HVR1: '#dc2626', HVR2: '#d97706', HVR3: '#7c3aed', Slow: '#166534', Medium: '#b45309', Fast: '#b91c1c' };
+    const section = (title: string, rows: [string, number][]) => `<div class="mini-kicker" style="margin:0.65rem 0 0.35rem;">${title}</div>` + rows.map(([k, v]) => `<div style="display:grid;grid-template-columns:72px 1fr 56px;gap:8px;align-items:center;font-size:0.82rem;margin:4px 0;"><strong>${escapeHtml(k)}</strong><span style="background:var(--surface-alt);height:12px;border-radius:4px;overflow:hidden;"><i style="display:block;height:100%;width:${Math.max(2, (v / tot) * 100)}%;background:${cols[k] || '#64748b'};"></i></span><span style="text-align:right;">${((v / tot) * 100).toFixed(1)}%</span></div>`).join('');
+    barsEl.innerHTML = section(`By Region (${tot} defining variants, ${vs.back_mutation_count} back-mutations '!')`, Object.entries(vs.by_region)) + section('By Rate Class', Object.entries(vs.by_rate));
+  }
+
+  if (trapsEl) {
+    trapsEl.innerHTML = `<thead><tr><th>Mutation</th><th>Region / Rate</th><th>Clades</th></tr></thead><tbody>${data.variant_stats.top_recurrent_traps.slice(0, 14).map((t) => `<tr>
+      <td><code><strong>${escapeHtml(t.variant)}</strong></code> ${t.has_back_mutation ? '<span class="badge-warn">!</span>' : ''}</td>
+      <td>${escapeHtml(t.region)} / ${escapeHtml(t.rate_class)}</td>
+      <td style="font-size:0.78rem;">${t.clades.map((c) => `<code>${escapeHtml(c)}</code>`).join(', ')}</td>
+    </tr>`).join('')}</tbody>`;
+  }
+
+  function runLookup(raw: string) {
+    if (!out) return;
+    const q = raw.trim().toUpperCase().replace(/!+$/, '');
+    if (!q) { out.innerHTML = '<p class="small-note" style="margin:0;">Enter a mutation or click a chip above to check back-mutation and HVR1 recurrence risk across all loaded U5 clades.</p>'; return; }
+    const hits: { clade: string; gt: number; v: LookupClade['own_variants'][number] }[] = [];
+    for (const c of data.lookup) for (const v of c.own_variants) if (v.name.toUpperCase().includes(q)) hits.push({ clade: c.clade, gt: c.global_testers, v });
+    hits.sort((a, b) => b.gt - a.gt);
+    if (!hits.length) { out.innerHTML = `<p class="small-note" style="margin:0;">No U5 mutation matching <code>${escapeHtml(q)}</code> found. Try <code>C16189T</code>, <code>T742C</code>, or <code>C12123T</code>.</p>`; return; }
+    out.innerHTML = hits.slice(0, 14).map((h) => {
+      const isBack = Boolean(h.v.is_back_mutation || h.v.name.includes('!'));
+      const isFast = h.v.rate_class.toLowerCase() === 'fast' || h.v.region.toLowerCase().startsWith('hvr');
+      return `<div class="var-hit-row"><div><code style="font-weight:700;">${escapeHtml(h.v.name)}</code> &rarr; <button type="button" class="clade-link-btn" data-vz="${escapeHtml(h.clade)}">${escapeHtml(h.clade)}</button> <span class="muted" style="font-size:0.76rem;">(${h.gt.toLocaleString()} global)</span></div><div style="display:flex;gap:0.35rem;flex-wrap:wrap;"><span class="badge-neutral">${escapeHtml(h.v.region)}</span><span class="${isBack || isFast ? 'badge-warn' : 'badge-neutral'}">${isBack ? '⚠ Back-mutation trap!' : isFast ? '⚠ Fast / recurrent!' : `✓ ${escapeHtml(h.v.rate_class)}`}</span></div></div>`;
+    }).join('');
+    out.querySelectorAll<HTMLButtonElement>('[data-vz]').forEach((b) => { b.onclick = () => onZoom(b.dataset.vz!); });
+  }
+
+  input?.addEventListener('input', () => runLookup(input.value));
+  document.querySelectorAll<HTMLButtonElement>('.var-chip').forEach((c) => {
+    c.onclick = () => { if (input) input.value = c.dataset.var || ''; runLookup(c.dataset.var || ''); };
+  });
+  runLookup('C16189T');
+}

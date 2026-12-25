@@ -1,0 +1,518 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>U5 &amp; U5b1d1a5 Deep mtDNA Atlas (FTDNA Discover Mitotree)</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230f172a'/%3E%3Ccircle cx='16' cy='16' r='9' fill='none' stroke='%23a78bfa' stroke-width='3'/%3E%3Ccircle cx='16' cy='7' r='2.8' fill='%232dd4bf'/%3E%3C/svg%3E" />
+    <meta
+      name="description"
+      content="Tier 3 leaf-level mtDNA atlas for European Mesolithic haplogroup U5 (23,897 testers) down to U5b1d, U5b1d1a, and Ireland-enriched U5b1d1a5: 5-Act story, sunburst tree, ancient burials, global homelands, and HVR1 back-mutation triage."
+    />
+    <meta name="theme-color" content="#0f172a" />
+    <link rel="canonical" href="https://davrock.github.io/u5-mtdna-atlas/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="mtDNA Atlas Suite" />
+    <meta property="og:title" content="U5 &amp; U5b1d1a5 Deep mtDNA Atlas" />
+    <meta property="og:description" content="Explore Europe's oldest maternal lineage from U5 (~41,700 BCE) through Cheddar Man, Loschbour, and Killuragh down to Ireland-enriched U5b1d1a5 (~328 CE)." />
+    <meta property="og:url" content="https://davrock.github.io/u5-mtdna-atlas/" />
+    <meta property="og:image" content="https://davrock.github.io/u5-mtdna-atlas/og.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="U5 &amp; U5b1d1a5 Deep mtDNA Atlas" />
+    <meta name="twitter:description" content="Deep leaf-level atlas for U5: 5-Act Mesolithic story, zoomable tree, European ancient DNA map, 24-nation homelands, and C16189T!! back-mutation triage." />
+    <link rel="stylesheet" href="./src/styles.css" />
+    <link rel="stylesheet" href="./src/suite.css" />
+  </head>
+  <body>
+    <nav class="tier-bar" aria-label="mtDNA Atlas Suite navigation">
+      <div class="tier-bar-inner">
+        <div class="tier-crumbs">
+          <span class="suite-label">mtDNA Atlas</span>
+          <a class="tier-link" href="https://davrock.github.io/mtdna-world-atlas/">World mtDNA</a>
+          <a class="tier-link" href="https://davrock.github.io/ireland-mtdna-atlas/">Ireland mtDNA</a>
+          <span class="tier-current" aria-current="page">U5 &amp; U5b1d1a5</span>
+          <span class="suite-label" style="margin-left:0.65rem;opacity:0.75;">|</span>
+          <a class="tier-link" href="https://davrock.github.io/ydna-world-atlas/" target="_blank" rel="noopener">Y-DNA Suite &nearr;</a>
+        </div>
+        <span class="tier-tagline">Zero PII &middot; Tier 3 Deep Maternal Subclade Atlas</span>
+      </div>
+    </nav>
+
+    <header class="site-header editorial-header">
+      <div class="container header-inner">
+        <div class="header-brand">
+          <p class="eyebrow">European Mesolithic Maternal Heritage &bull; Tier 3 Deep Atlas</p>
+          <h1>U5 &amp; U5b1d1a5 Deep mtDNA Atlas</h1>
+          <p class="subtitle">
+            <strong id="hdr-u5-testers">23,897</strong> global U5 testers on FTDNA Discover (<span id="hdr-tree-ver">Mitotree</span>) &mdash; tracing Europe&rsquo;s oldest surviving maternal haplogroup from <strong>U5</strong> (~41,700 BCE) through <strong>U5a / U5b</strong>, <strong>Cheddar Man</strong>, and <strong>U5b1d</strong> down to Ireland-enriched <strong>U5b1d1a5</strong> (~328 CE).
+          </p>
+        </div>
+        <div class="header-right-stack">
+          <div class="header-actions">
+            <button type="button" class="btn-subtle" id="theme-toggle-btn" title="Switch to Soft Dusk low-glare reading theme">&#9680; Dusk</button>
+            <button type="button" class="btn-subtle" id="share-view-btn" title="Copy direct link to current tab and clade">Share</button>
+            <button type="button" class="btn-subtle" id="glossary-toggle-btn">Glossary</button>
+            <a class="btn-subtle" href="./poster.html" target="_blank" rel="noopener">1-Page Poster</a>
+            <a class="btn-subtle" href="https://discover.familytreedna.com/mtdna/U5/story" target="_blank" rel="noopener">Discover &nearr;</a>
+          </div>
+        </div>
+      </div>
+
+      <div class="container suite-hero" role="search">
+        <label for="atlas-lookup-input">Look up any U5 subclade, landmark burial, or mutation</label>
+        <input type="search" id="atlas-lookup-input" placeholder="Search U5 subclades (U5b1d1a5, U5a1a), burials (Cheddar Man, Loschbour), or countries&hellip;" autocomplete="off" spellcheck="false" enterkeyhint="search" />
+        <div class="suite-tries"><span>Try</span>
+          <button type="button" class="example-chip" data-try="U5b1d1a5">U5b1d1a5</button>
+          <button type="button" class="example-chip" data-try="U5b1d">U5b1d</button>
+          <button type="button" class="example-chip" data-try="U5b1b">U5b1b</button>
+          <button type="button" class="example-chip" data-try="U5a1a">U5a1a</button>
+          <button type="button" class="example-chip" data-try="U5b2a">U5b2a</button>
+          <button type="button" class="example-chip" data-try="U5b3">U5b3</button>
+          <button type="button" class="example-chip" id="surprise-btn">Surprise me</button>
+        </div>
+      </div>
+
+      <div class="container">
+        <div id="atlas-lookup-results" class="lookup-results" hidden></div>
+      </div>
+
+      <div class="container" id="glossary-panel" hidden>
+        <div class="glossary-card">
+          <div class="card-head-row" style="margin-bottom:0.5rem;">
+            <h2 style="margin:0;font-size:1rem;">Plain-English Glossary &amp; Reading U5 Honestly</h2>
+            <button type="button" class="btn-ghost" id="glossary-close-btn" style="padding:0.2rem 0.6rem;font-size:0.8rem;">Close &times;</button>
+          </div>
+          <div class="glossary-grid">
+            <div><strong>Western Hunter-Gatherer (WHG) Signature:</strong> Over 80% of sampled European Mesolithic genomes carried <strong>U5</strong> (especially U5a and U5b). Living U5 carriers descend directly along unbroken maternal lines stretching back before farming arrived.</div>
+            <div><strong>Back-Mutations (<code>!</code> and <code>!!</code>):</strong> Because fast HVR1 positions like <strong>16189</strong> and <strong>16519</strong> flip back and forth frequently, Mitotree marks reversals with <code>!</code> (single) or <code>!!</code> (double). For example, <code>U5b1</code> carries <code>T16189C!</code> and <code>U5b1d</code> reverts via <code>C16189T!!</code>!</div>
+            <div><strong>Coding SNPs Are Ground Truth:</strong> Always verify U5b1d placements using slow <strong>Coding</strong> mutations &mdash; <code>C5437T</code> (U5b1d), <code>T15721C</code> (U5b1d1), <code>G15355A</code> (U5b1d1a&rsquo;f), <code>T742C</code> (U5b1d1a), and <code>C12123T</code> (U5b1d1a5).</div>
+            <div><strong>1.0&times; Living Carrier Estimates:</strong> Both women and men carry mtDNA, so UN population-weighted carrier estimates multiply normalized prevalence by <strong>full</strong> national population (never 0.5&times;).</div>
+            <div><strong>Zero PII &amp; Non-Affiliation:</strong> Built solely from public aggregate FTDNA Discover clade JSONs and published academic ancient genomes &mdash; zero surnames, zero kit IDs, zero private project scraping.</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="container kpi-strip" id="kpi-strip" aria-label="Key U5 dataset metrics">
+        <div class="kpi-card has-tip" tabindex="0" data-tip="Total global testers placed under mtDNA Haplogroup U5 on FTDNA's public Mitotree snapshot.">
+          <span class="kpi-label">Global U5 Testers <span class="kpi-q" aria-hidden="true">?</span></span>
+          <span class="kpi-val" id="kpi-u5-total">&mdash;</span>
+          <span class="kpi-sub" id="kpi-u5-sub">U5a / U5b split</span>
+        </div>
+        <div class="kpi-card has-tip" tabindex="0" data-tip="Connected U5 subclades indexed in this deep atlas, including complete leaf expansion of the U5b1d -> U5b1d1a5 subtree.">
+          <span class="kpi-label">U5 Clades Mapped <span class="kpi-q" aria-hidden="true">?</span></span>
+          <span class="kpi-val" id="kpi-clades">&mdash;</span>
+          <span class="kpi-sub">Complete U5b1d leaf tree</span>
+        </div>
+        <div class="kpi-card has-tip" tabindex="0" data-tip="Published academic ancient genomes confirmed U5 (or subclade) — capturing both women (♀) and men (♂) from Paleolithic, Mesolithic, Neolithic, and Medieval burials.">
+          <span class="kpi-label">Ancient U5 Genomes <span class="kpi-q" aria-hidden="true">?</span></span>
+          <span class="kpi-val" id="kpi-ancient">&mdash;</span>
+          <span class="kpi-sub" id="kpi-ancient-sub">♀ &amp; ♂ burials</span>
+        </div>
+        <div class="kpi-card has-tip" tabindex="0" data-tip="Highest normalized share of U5 among non-diaspora national FTDNA testing pools (removing raw testing-volume bias).">
+          <span class="kpi-label">Top U5 Homeland <span class="kpi-q" aria-hidden="true">?</span></span>
+          <span class="kpi-val" id="kpi-homeland">&mdash;</span>
+          <span class="kpi-sub" id="kpi-homeland-sub">Adjusted tester share</span>
+        </div>
+        <div class="kpi-card kpi-highlight has-tip" tabindex="0" data-tip="Ireland-enriched subclade U5b1d1a5 (~328 CE, defined by slow coding SNP C12123T) sitting under U5b1d1a (T742C).">
+          <span class="kpi-label">U5b1d1a5 Focus <span class="kpi-q" aria-hidden="true">?</span></span>
+          <span class="kpi-val" id="kpi-focus">&mdash;</span>
+          <span class="kpi-sub" id="kpi-focus-sub">Ireland peak (C12123T)</span>
+        </div>
+      </div>
+
+      <div class="container">
+        <details class="overview-drawer" id="overview-drawer">
+          <summary class="overview-summary">
+            <span><strong>U5 Overview</strong> &middot; How all <strong id="ov-total">23,897</strong> U5 testers divide between <strong>U5a</strong> &amp; <strong>U5b</strong> and 10 key subclades</span>
+            <span class="overview-toggle-hint">Expand &darr;</span>
+          </summary>
+          <div class="overview-body">
+            <div class="root-split-block">
+              <div class="root-split-head">
+                <span class="mini-kicker">Primary Split: U5a vs. U5b (Click to zoom tree)</span>
+                <span class="muted">Zero overlap &middot; sums to 100% of U5</span>
+              </div>
+              <div class="root-split-bar" id="overview-root-bar"></div>
+            </div>
+            <div>
+              <div class="mini-kicker" style="margin-bottom:0.4rem;">Key U5 Subclades (Click any card to open in Family Tree)</div>
+              <div class="branch-mini-grid" id="overview-branches"></div>
+            </div>
+          </div>
+        </details>
+      </div>
+
+      <div class="container nav-wrap">
+        <div class="tablist" role="tablist" aria-label="U5 mtDNA Atlas modules">
+          <button type="button" role="tab" id="tab-ltt" data-panel="panel-ltt" aria-controls="panel-ltt" aria-selected="true">1. Growth &amp; Story</button>
+          <button type="button" role="tab" id="tab-phylo" data-panel="panel-phylo" aria-controls="panel-phylo" aria-selected="false" tabindex="-1">2. U5 Family Tree</button>
+          <button type="button" role="tab" id="tab-ancient" data-panel="panel-ancient" aria-controls="panel-ancient" aria-selected="false" tabindex="-1">3. Ancient Map</button>
+          <button type="button" role="tab" id="tab-geo" data-panel="panel-geo" aria-controls="panel-geo" aria-selected="false" tabindex="-1">4. Global Homelands</button>
+          <button type="button" role="tab" id="tab-variants" data-panel="panel-variants" aria-controls="panel-variants" aria-selected="false" tabindex="-1">5. Variant Triage</button>
+          <button type="button" role="tab" id="tab-compare" data-panel="panel-compare" aria-controls="panel-compare" aria-selected="false" tabindex="-1">6. MRCA &amp; Compare</button>
+        </div>
+      </div>
+    </header>
+
+    <main class="container main-content">
+      <!-- TAB 1: Growth & 5-Act Story -->
+      <section role="tabpanel" id="panel-ltt" aria-labelledby="tab-ltt" tabindex="0">
+        <div class="panel-inner">
+          <div class="section-head">
+            <div>
+              <h2>U5 Diversification Waves (24,000 BCE &rarr; 1600 CE)</h2>
+              <p class="lead">Tracking Europe&rsquo;s oldest maternal branches (<strong>U5a1</strong>, <strong>U5a2</strong>, <strong>U5b1</strong>, <strong>U5b2</strong>, <strong>U5b3</strong>) from Ice Age refugia through Mesolithic dominance, Neolithic coexistence, and historical subclades.</p>
+            </div>
+            <div class="controls-inline">
+              <div class="seg-control" role="group" aria-label="Waves mode" id="ltt-metric-toggle">
+                <button type="button" class="seg-btn active" data-metric="share">Share (%)</button>
+                <button type="button" class="seg-btn" data-metric="splits">New Branches</button>
+              </div>
+              <label class="toggle-chip"><input type="checkbox" id="ltt-show-climate" checked /><span>Paleoclimate</span></label>
+              <button type="button" class="btn-secondary" id="export-ltt-png" style="padding:0.35rem 0.65rem;font-size:0.78rem;">PNG</button>
+              <details class="options-disclosure">
+                <summary>Smoothing</summary>
+                <div class="options-menu">
+                  <div class="seg-control seg-vertical" id="ltt-smooth-toggle">
+                    <button type="button" class="seg-btn active" data-smooth="ci">68% CI Smoothed</button>
+                    <button type="button" class="seg-btn" data-smooth="light">Sharper Pulses</button>
+                    <button type="button" class="seg-btn" data-smooth="raw">Raw Counts</button>
+                  </div>
+                </div>
+              </details>
+            </div>
+          </div>
+
+          <div class="story-shell">
+            <div class="story-shell-head">
+              <div>
+                <h3>Five Acts of U5: Paleolithic &rarr; LGM Refugia &rarr; Mesolithic &rarr; Neolithic &rarr; Historical</h3>
+                <span class="muted" style="font-size:0.8rem;">Click any act or play the guided walkthrough</span>
+              </div>
+              <div class="story-nav-controls">
+                <button type="button" class="btn-secondary" id="story-prev-btn" style="padding:0.35rem 0.65rem;font-size:0.78rem;">&larr; Prev</button>
+                <button type="button" class="btn-primary" id="story-play-btn" style="padding:0.35rem 0.75rem;font-size:0.78rem;">&#9654; Play 5-Act Story</button>
+                <button type="button" class="btn-secondary" id="story-next-btn" style="padding:0.35rem 0.65rem;font-size:0.78rem;">Next &rarr;</button>
+                <button type="button" class="btn-ghost" id="story-clear-btn" style="padding:0.35rem 0.6rem;font-size:0.78rem;" hidden>Full Timeline</button>
+              </div>
+            </div>
+            <div class="act-strip" id="story-act-strip"></div>
+            <div class="act-spotlight" id="story-spotlight"></div>
+          </div>
+
+          <div class="clade-pills" id="ltt-pills"></div>
+
+          <div class="card chart-card">
+            <div class="chart-title-row">
+              <h3 id="ltt-chart-title">U5 Subclade Branching Share Over Time</h3>
+              <span class="badge-neutral" id="ltt-mode-badge">100% stacked share</span>
+            </div>
+            <div id="ltt-chart" class="chart-stage"></div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card"><h3>Cumulative Surviving U5 Branches</h3><div id="ltt-cum-chart" class="chart-stage-sm"></div></div>
+            <div class="card"><h3>Key U5 Takeaways</h3><ul class="insight-list" id="ltt-insights"></ul></div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card deferred-table-card">
+              <h3>Top U5 Starbursts (Polytomies)</h3>
+              <div class="table-scroll"><table class="data-table" id="starburst-table"></table></div>
+            </div>
+            <div class="card deferred-table-card">
+              <h3>Longest U5 Sleeper Bottlenecks</h3>
+              <div class="table-scroll"><table class="data-table" id="bottleneck-table"></table></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: U5 Family Tree -->
+      <section role="tabpanel" id="panel-phylo" aria-labelledby="tab-phylo" tabindex="0" hidden>
+        <div class="panel-inner">
+          <div class="section-head">
+            <div>
+              <h2>Zoomable U5 Family Tree &amp; Bottleneck Explorer</h2>
+              <p class="lead">Wedges sized by global FTDNA Mitotree testers &mdash; including complete leaf expansion of <strong>U5b1d &rarr; U5b1d1 &rarr; U5b1d1a &rarr; U5b1d1a5</strong>. Click any wedge to zoom in; click the centre to step back out.</p>
+            </div>
+            <div class="controls-inline">
+              <div class="seg-control" role="group" aria-label="Tree color mode">
+                <button type="button" class="seg-btn active" data-tree-color="branch" aria-pressed="true">By Branch</button>
+                <button type="button" class="seg-btn" data-tree-color="era" aria-pressed="false">By TMRCA Era</button>
+                <button type="button" class="seg-btn" data-tree-color="bottleneck" aria-pressed="false">By Bottleneck</button>
+              </div>
+              <button type="button" class="btn-secondary" id="export-sunburst-svg" style="padding:0.35rem 0.65rem;font-size:0.78rem;">SVG</button>
+              <button type="button" class="btn-secondary" id="export-sunburst-png" style="padding:0.35rem 0.65rem;font-size:0.78rem;">PNG</button>
+            </div>
+          </div>
+          <div class="quick-zoom-bar" id="tree-quick-zoom"></div>
+          <div class="phylo-layout">
+            <div class="card">
+              <div id="tree-breadcrumb" class="phylo-breadcrumb"></div>
+              <div id="tree-legend" class="map-legend"></div>
+              <div id="tree-sunburst"></div>
+            </div>
+            <div class="side-stack">
+              <div class="card" id="tree-detail"></div>
+              <div class="card">
+                <h3>Bottleneck Span vs. Branch Size (Log Scale)</h3>
+                <p class="small-note">Click any dot to zoom the wheel directly to that U5 subclade.</p>
+                <div id="tree-scatter"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: U5 Ancient Map -->
+      <section role="tabpanel" id="panel-ancient" aria-labelledby="tab-ancient" tabindex="0" hidden>
+        <div class="panel-inner">
+          <div class="section-head">
+            <div>
+              <h2>European U5 Ancient DNA Map (32,000 BCE &rarr; 1600 CE)</h2>
+              <p class="lead"><strong id="anc-summary">&mdash;</strong> &mdash; capturing Paleolithic, Mesolithic (Cheddar Man, Loschbour, Killuragh, La Bra&ntilde;a), Neolithic, Bronze Age, and Medieval burials for both women (&#9792;) and men (&#9794;).</p>
+            </div>
+            <div class="controls-inline">
+              <label class="toggle-chip"><input type="checkbox" id="anc-show-modern" /><span>Modern hotspots</span></label>
+              <button type="button" class="btn-secondary" id="export-anc-svg" style="padding:0.35rem 0.65rem;font-size:0.78rem;">SVG</button>
+              <button type="button" class="btn-secondary" id="export-anc-png" style="padding:0.35rem 0.65rem;font-size:0.78rem;">PNG</button>
+              <button type="button" class="btn-secondary" id="export-anc-csv" style="padding:0.35rem 0.65rem;font-size:0.78rem;">CSV</button>
+            </div>
+          </div>
+
+          <div class="card slider-card">
+            <div class="slider-row">
+              <button type="button" id="anc-play-btn" class="btn-primary">&#9654; Play Timeline</button>
+              <div class="slider-wrap">
+                <input type="range" id="anc-year-slider" min="-32000" max="1600" step="500" value="1600" aria-label="Ancient U5 year cutoff" />
+                <div class="slider-ticks"><span>32k BCE</span><span>12k BCE (LGM)</span><span>6k BCE (Meso)</span><span>3k BCE (Neo)</span><span>0 CE</span><span>1600 CE</span></div>
+              </div>
+              <div class="slider-readout">
+                <span class="readout-label">Burials up to</span>
+                <strong id="anc-year-label">1,600 CE</strong>
+                <span class="readout-sub" id="anc-count-label">&mdash;</span>
+              </div>
+            </div>
+            <div id="anc-era-strip" class="anc-era-strip"></div>
+          </div>
+
+          <details class="culture-disclosure">
+            <summary class="culture-summary">
+              <span><strong>Filter by Culture Horizon</strong> &middot; Paleolithic &rarr; Mesolithic WHG &rarr; Neolithic &rarr; Corded Ware / Beaker &rarr; Bronze/Iron &rarr; Viking &amp; Medieval</span>
+              <span class="overview-toggle-hint">Expand &darr;</span>
+            </summary>
+            <div class="culture-disclosure-body"><div id="anc-culture-grid" class="culture-grid"></div></div>
+          </details>
+
+          <div class="card anc-research-filters">
+            <div class="anc-filter-field"><label for="anc-filter-sex">Sex:</label><select id="anc-filter-sex" class="select-input"><option value="all">All (&#9792; &amp; &#9794;)</option><option value="F">&#9792; Female</option><option value="M">&#9794; Male</option></select></div>
+            <div class="anc-filter-field"><label for="anc-filter-ydna">Paired Y-DNA:</label><select id="anc-filter-ydna" class="select-input"><option value="all">All</option><option value="has">Has paired Y-DNA</option><option value="I">I / I2 (WHG/Neo)</option><option value="R1b">R1b (Steppe/BA)</option></select></div>
+            <button type="button" id="anc-filter-reset" class="btn-ghost" hidden>Reset filters</button>
+          </div>
+
+          <div class="map-layout">
+            <div class="card">
+              <div class="map-toolbar">
+                <div class="map-legend" id="anc-filter-pills"></div>
+                <div class="map-view-strip">
+                  <button type="button" class="mini-view-btn active" data-map-view="europe">Europe</button>
+                  <button type="button" class="mini-view-btn" data-map-view="north-atlantic">North Atlantic</button>
+                  <button type="button" class="mini-view-btn" data-map-view="nordic">Nordic &amp; Baltic</button>
+                  <button type="button" class="mini-view-btn" data-map-view="ireland">Ireland &amp; Britain</button>
+                </div>
+              </div>
+              <div id="ancient-map-chart" class="map-stage"></div>
+            </div>
+            <div class="side-stack">
+              <div class="card" id="anc-detail"></div>
+              <div class="card"><h3>Top Multi-Burial U5 Sites</h3><div id="anc-sites-strip" class="anc-sites-grid"></div></div>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card deferred-table-card">
+              <div class="card-head-row">
+                <h3>Geocoded U5 Burials (<span id="anc-geo-count">&mdash;</span>)</h3>
+                <input type="search" id="anc-search-input" class="text-input" style="max-width:240px;" placeholder="Filter site, country, culture..." />
+              </div>
+              <div class="table-scroll"><table class="data-table" id="anc-table"></table></div>
+              <p class="small-note" id="anc-table-note"></p>
+            </div>
+            <div class="card deferred-table-card">
+              <h3>Awaiting Coordinates (<span id="anc-pend-count">&mdash;</span>)</h3>
+              <div class="table-scroll"><table class="data-table" id="anc-pend-table"></table></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 4: Global Homelands -->
+      <section role="tabpanel" id="panel-geo" aria-labelledby="tab-geo" tabindex="0" hidden>
+        <div class="panel-inner">
+          <div class="section-head">
+            <div>
+              <h2>Global U5 Homelands &amp; Ireland U5b1d1a5 Spotlight</h2>
+              <p class="lead">Normalized per-country prevalence (with Wilson 95% CIs) across 24 nations &mdash; showing Finland/Baltic dominance of <strong>U5a2/U5b1b</strong> alongside Ireland&rsquo;s sharp peak in <strong>U5b1d &rarr; U5b1d1a5</strong>.</p>
+            </div>
+            <div class="controls-inline">
+              <div class="seg-control" id="geo-mode-toggle">
+                <button type="button" class="seg-btn active" data-mode="prev">Adjusted Share %</button>
+                <button type="button" class="seg-btn" data-mode="pop">Est. Living (1.0&times;)</button>
+                <button type="button" class="seg-btn" data-mode="raw">Raw Kits</button>
+              </div>
+              <button type="button" class="btn-secondary" id="export-geo-csv" style="padding:0.35rem 0.65rem;font-size:0.78rem;">CSV</button>
+              <button type="button" class="btn-secondary" id="export-geo-png" style="padding:0.35rem 0.65rem;font-size:0.78rem;">PNG</button>
+              <button type="button" class="btn-secondary" id="export-geo-json" style="padding:0.35rem 0.65rem;font-size:0.78rem;">JSON</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <h3>24-Country &times; 12-Clade U5 Prevalence Heatmap</h3>
+            <p class="small-note">Click any cell or row label to chart that clade below.</p>
+            <div class="table-scroll" id="u5-heatmap-wrap"></div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head-row">
+                <div><h3 id="geo-chart-title">U5 &mdash; Adjusted Share by Country</h3><p class="small-note" id="geo-chart-sub"></p></div>
+                <div class="controls-inline">
+                  <select id="geo-clade-select" class="select-input" aria-label="Select U5 clade"></select>
+                  <label class="small-note" style="display:inline-flex;align-items:center;gap:0.3rem;"><input type="checkbox" id="geo-include-diaspora" /> Diaspora</label>
+                </div>
+              </div>
+              <div id="geo-bar-chart" class="chart-box"></div>
+            </div>
+            <div class="card">
+              <h3>Testing Bias vs. Population Weighting (5 Primary Branches)</h3>
+              <p class="small-note">Share of raw FTDNA kits vs. UN full-population (1.0&times;) living carriers in non-diaspora countries.</p>
+              <div id="u5-bias-chart" class="chart-box"></div>
+            </div>
+          </div>
+
+          <div class="card" id="u5b1d-spotlight"></div>
+        </div>
+      </section>
+
+      <!-- TAB 5: Variant & Back-Mutation Triage -->
+      <section role="tabpanel" id="panel-variants" aria-labelledby="tab-variants" tabindex="0" hidden>
+        <div class="panel-inner">
+          <div class="section-head">
+            <div>
+              <h2>Variant Stability &amp; Back-Mutation (<code>!</code>/<code>!!</code>) Triage</h2>
+              <p class="lead">Inspect every step on the <strong>U5 &rarr; U5b1d1a5</strong> backbone, catch fast HVR1 back-mutations like <code>C16189T!!</code> and <code>C16519T!!</code>, and verify subclades with stable Coding SNPs.</p>
+            </div>
+          </div>
+
+          <div class="card">
+            <h3>Complete <code>U5 &rarr; U5b1d1a5</code> Backbone Mutation Ladder</h3>
+            <p class="small-note">Watch how <code>U5b1</code> adds fast HVR1 markers (<code>T16189C!</code>, <code>T16519C!</code>) that immediately revert via double back-mutations (<code>C16189T!!</code>, <code>C16519T!!</code>) on <code>U5b1d</code>! Trust the slow Coding markers (<code>C5437T</code> &rarr; <code>T15721C</code> &rarr; <code>G15355A</code> &rarr; <code>T742C</code> &rarr; <code>C12123T</code>).</p>
+            <div id="u5b1d-ladder"></div>
+          </div>
+
+          <div class="card">
+            <h3>Mutation Stability Lookup &amp; Recurrent Trap Checker</h3>
+            <div class="controls-inline" style="margin-bottom:0.65rem;">
+              <input type="search" id="variant-search-input" class="text-input" style="max-width:300px;" placeholder="Search mutation (e.g. C16189T, T742C, C12123T)..." aria-label="Search U5 mutation" />
+              <div class="suite-tries" style="margin:0;">
+                <button type="button" class="example-chip var-chip" data-var="C16189T">C16189T!!</button>
+                <button type="button" class="example-chip var-chip" data-var="C16519T">C16519T!!</button>
+                <button type="button" class="example-chip var-chip" data-var="T742C">T742C</button>
+                <button type="button" class="example-chip var-chip" data-var="C12123T">C12123T</button>
+                <button type="button" class="example-chip var-chip" data-var="A5656G">A5656G</button>
+              </div>
+            </div>
+            <div id="variant-search-results"></div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card"><h3>Coding vs. HVR Breakdown</h3><div id="var-stats-bars"></div></div>
+            <div class="card"><h3>Top Recurrent &amp; Back-Mutation Traps</h3><div class="table-scroll"><table class="data-table" id="var-traps-table"></table></div></div>
+          </div>
+
+          <div class="card">
+            <h3>Companion Atlases &amp; U5 Community Projects</h3>
+            <div class="companion-grid">
+              <div class="companion-card">
+                <div><h4>Tier 1 · World mtDNA Atlas</h4><p>Step back to the global human Mitotree (root L): 325,790 kits, 3,280 ancient genomes, and all macro-haplogroups.</p></div>
+                <a class="btn-secondary" href="https://davrock.github.io/mtdna-world-atlas/" target="_blank" rel="noopener">Open World mtDNA &rarr;</a>
+              </div>
+              <div class="companion-card">
+                <div><h4>Tier 2 · Ireland mtDNA Atlas</h4><p>See how U5 (9.8% of Ireland-EKA) fits alongside H, K, J, T, V, I, W &amp; X across 10,202 Irish testers.</p></div>
+                <a class="btn-secondary" href="https://davrock.github.io/ireland-mtdna-atlas/" target="_blank" rel="noopener">Open Ireland mtDNA &rarr;</a>
+              </div>
+              <div class="companion-card">
+                <div><h4>U5 mtDNA Project (FTDNA)</h4><p>Active 5,000+ member volunteer research project coordinating U5, U5a, U5b, and U5b1d1a5 full-sequence testers.</p></div>
+                <a class="btn-primary" href="https://www.familytreedna.com/groups/u-5b/about" target="_blank" rel="noopener">Join U5 mtDNA &nearr;</a>
+              </div>
+              <div class="companion-card">
+                <div><h4>YFull MTree &amp; HaploGrep 3</h4><p>Cross-check private mutations, PhyloTree/Mitotree equivalence, and raw FASTA/VCF mitochondrial calls.</p></div>
+                <div style="display:flex;gap:0.45rem;flex-wrap:wrap;">
+                  <a class="btn-secondary" href="https://www.yfull.com/mtree/U5/" target="_blank" rel="noopener">YFull U5 &nearr;</a>
+                  <a class="btn-ghost" href="https://haplogrep.i-med.ac.at/" target="_blank" rel="noopener">HaploGrep 3 &nearr;</a>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="method-banner">
+            <strong>Data Provenance &amp; EU GDPR Privacy Guarantee:</strong> Built exclusively from public aggregate FTDNA Discover Mitotree JSONs (<code>discover.familytreedna.com</code>) and published academic ancient genomes. Zero member kit IDs, zero living-person surnames, zero private project scraping.
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 6: MRCA & Compare -->
+      <section role="tabpanel" id="panel-compare" aria-labelledby="tab-compare" tabindex="0" hidden>
+        <div class="panel-inner">
+          <div class="section-head">
+            <div>
+              <h2>Two-Clade U5 MRCA &amp; Divergence Calculator</h2>
+              <p class="lead">Compare any two U5 subclades (e.g. <code>U5b1d1a5</code> + <code>U5b1c</code>, <code>U5b1d</code> + <code>U5b1b</code>, <code>U5a1a</code> + <code>U5b2a</code>) for shared maternal ancestor, split date, ancient burials, and country prevalence.</p>
+            </div>
+          </div>
+          <div id="mrca-root"></div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container footer-inner">
+        <p>
+          <strong>Independent Community Visualization:</strong> Not affiliated with or endorsed by FamilyTreeDNA / Gene by Gene, Ltd.
+          Aggregate Mitotree metrics credited to
+          <a href="https://discover.familytreedna.com/mtdna/U5/story" target="_blank" rel="noopener">FTDNA Discover Mitotree</a>
+          (<span id="ftr-ver">Mitotree</span>, snapshot <span id="ftr-date">&mdash;</span>); ancient DNA records originate from published academic studies.
+          Zero living-person PII (EU GDPR-clean).
+        </p>
+        <div class="footer-right">
+          <a href="./clade/">Browse A&ndash;Z</a>
+          <span>&middot;</span>
+          <a href="https://davrock.github.io/mtdna-world-atlas/">World mtDNA</a>
+          <span>&middot;</span>
+          <a href="https://davrock.github.io/ireland-mtdna-atlas/">Ireland mtDNA</a>
+          <span>&middot;</span>
+          <a href="https://www.familytreedna.com/groups/u-5b/about" target="_blank" rel="noopener">U5 mtDNA Project</a>
+          <span>&middot;</span>
+          <a href="https://davrock.github.io/ydna-world-atlas/">World Y-DNA</a>
+          <span>&middot;</span>
+          <a href="https://davrock.github.io/ireland-ydna-atlas/">Ireland Y-DNA</a>
+          <span>&middot;</span>
+          <a href="https://davrock.github.io/r-s1194-atlas/">R-S1194</a>
+          <span>&middot;</span>
+          <a href="https://www.yfull.com/mtree/U5/" target="_blank" rel="noopener">YFull MTree</a>
+          <span>&middot;</span>
+          <a href="https://rockettgenealogy.ie/" target="_blank" rel="noopener">Rockett Genealogy</a>
+          <a class="hits-badge" href="https://hits.sh/davrock.github.io/u5-mtdna-atlas/" target="_blank" rel="noopener" title="View daily page visit stats">
+            <img src="https://hits.sh/davrock.github.io/u5-mtdna-atlas.svg?style=flat-square&amp;label=Visits&amp;color=7c3aed&amp;labelColor=0f172a" alt="Page visits counter" height="20" />
+          </a>
+        </div>
+      </div>
+    </footer>
+
+    <div id="tooltip" class="tooltip" role="status" aria-live="polite" hidden></div>
+    <script type="module" src="./src/main.ts"></script>
+  </body>
+</html>

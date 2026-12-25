@@ -1,0 +1,122 @@
+import * as d3 from 'd3';
+import type { U5AtlasData } from '../types';
+import { downloadCsv, downloadJson, exportSvgWithCitation } from '../utils/researchExport';
+import { escapeHtml, type TipFn } from './ltt';
+
+export function initGeoExplorer(data: U5AtlasData, showTip: TipFn, hideTip: () => void, onZoom: (c: string) => void) {
+  const hmWrap = document.getElementById('u5-heatmap-wrap');
+  const barEl = document.getElementById('geo-bar-chart');
+  const biasEl = document.getElementById('u5-bias-chart');
+  const selEl = document.getElementById('geo-clade-select') as HTMLSelectElement | null;
+  const diaChk = document.getElementById('geo-include-diaspora') as HTMLInputElement | null;
+  const spotEl = document.getElementById('u5b1d-spotlight');
+
+  let mode: 'prev' | 'pop' | 'raw' = 'prev';
+  let selClade = 'U5';
+  let barSvg: SVGSVGElement | null = null;
+
+  if (selEl) {
+    selEl.innerHTML = ['U5', ...data.branches.map((b) => b.clade)].filter((v, i, a) => a.indexOf(v) === i).map((c) => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
+    selEl.value = selClade;
+    selEl.onchange = () => { selClade = selEl.value; renderBars(); };
+  }
+
+  function renderHeatmap() {
+    if (!hmWrap) return;
+    const { countries, clades, cells } = data.heatmap;
+    const map = new Map(cells.map((c) => [`${c.clade}__${c.country}`, c]));
+    const rowMax = new Map(clades.map((cl) => [cl, d3.max(countries, (ct) => map.get(`${cl}__${ct}`)?.prevalence_pct ?? 0) || 1]));
+    hmWrap.innerHTML = `<table class="heatmap-table"><thead><tr><th>Clade</th>${countries.map((c) => `<th${c === 'Ireland' ? ' class="is-ireland-col"' : ''}>${escapeHtml(c)}</th>`).join('')}</tr></thead><tbody>${clades.map((cl) => {
+      const mx = rowMax.get(cl) || 1;
+      return `<tr><th data-cl="${escapeHtml(cl)}" style="cursor:pointer;font-family:var(--font-mono);">${escapeHtml(cl)}</th>${countries.map((ct) => {
+        const c = map.get(`${cl}__${ct}`); if (!c) return '<td>—</td>';
+        const r = Math.min(1, c.prevalence_pct / mx);
+        const bg = r > 0 ? `rgba(124, 58, 237, ${(0.06 + r * 0.36).toFixed(3)})` : 'transparent';
+        const lbl = c.prevalence_pct >= 1 ? `${c.prevalence_pct.toFixed(1)}%` : `${c.prevalence_pct.toFixed(2)}%`;
+        return `<td${ct === 'Ireland' ? ' class="ie-heatmap-ie-col"' : ''} data-cl="${escapeHtml(cl)}" data-ct="${escapeHtml(ct)}" style="background:${bg};color:var(--ink);font-weight:${r > 0.45 ? 700 : 500};cursor:pointer;">${lbl}</td>`;
+      }).join('')}</tr>`;
+    }).join('')}</tbody></table>`;
+    hmWrap.querySelectorAll<HTMLElement>('[data-cl]').forEach((el) => {
+      const cl = el.dataset.cl!, ct = el.dataset.ct;
+      el.onclick = () => { selClade = cl; if (selEl) selEl.value = cl; renderBars(); };
+      if (ct) {
+        const cell = map.get(`${cl}__${ct}`);
+        if (cell) {
+          el.onmousemove = (ev) => showTip(ev, `<strong>${escapeHtml(cl)} · ${escapeHtml(ct)}</strong><br/>Kits: ${cell.count.toLocaleString()} / ${cell.denominator?.toLocaleString()}<br/>Share: <b>${cell.prevalence_pct.toFixed(2)}%</b> (95% CI: ${cell.ci95_low}–${cell.ci95_high}%)`);
+          el.onmouseleave = hideTip;
+        }
+      }
+    });
+  }
+
+  function renderBars() {
+    if (!barEl) return;
+    const node = data.lookup.find((c) => c.clade === selClade) ?? data.lookup.find((c) => c.clade === 'U5');
+    if (!node) return;
+    const incDia = Boolean(diaChk?.checked);
+    const rows = node.countries.filter((r) => (incDia || !r.is_diaspora) && r.count > 0)
+      .sort((a, b) => mode === 'pop' ? (b.est_living_carriers ?? 0) - (a.est_living_carriers ?? 0) : mode === 'raw' ? b.count - a.count : (b.prevalence_pct ?? 0) - (a.prevalence_pct ?? 0))
+      .slice(0, 12);
+    const title = document.getElementById('geo-chart-title');
+    if (title) title.textContent = `${node.clade} — ${mode === 'pop' ? 'Est. Living Carriers (1.0×)' : mode === 'raw' ? 'Raw Kits' : 'Adjusted Share %'}`;
+    barEl.innerHTML = '';
+    const W = Math.max(260, barEl.clientWidth || 440), m = { top: 12, right: 64, bottom: 26, left: 100 }, H = m.top + m.bottom + rows.length * 22;
+    const val = (r: typeof rows[0]) => mode === 'pop' ? (r.est_living_carriers ?? 0) : mode === 'raw' ? r.count : (r.prevalence_pct ?? 0);
+    const x = d3.scaleLinear().domain([0, (d3.max(rows, val) ?? 1) * 1.15]).range([m.left, W - m.right]);
+    const y = d3.scaleBand().domain(rows.map((r) => r.country)).range([m.top, H - m.bottom]).padding(0.2);
+    const svg = d3.select(barEl).append('svg').attr('viewBox', `0 0 ${W} ${H}`).style('width', '100%').style('height', 'auto');
+    barSvg = svg.node();
+    svg.append('g').attr('transform', `translate(${m.left},0)`).call(d3.axisLeft(y)).selectAll('text').style('fill', 'var(--ink)').style('font-size', '10.5px');
+    svg.selectAll('rect').data(rows).join('rect').attr('x', m.left).attr('y', (d) => y(d.country) ?? 0).attr('width', (d) => Math.max(2, x(val(d)) - m.left)).attr('height', y.bandwidth()).attr('rx', 3).attr('fill', node.color || '#7c3aed');
+    svg.selectAll('text.v').data(rows).join('text').attr('x', (d) => x(val(d)) + 5).attr('y', (d) => (y(d.country) ?? 0) + y.bandwidth() / 2 + 4).style('font-size', '10px').style('font-weight', '600').style('fill', 'var(--ink-muted)')
+      .text((d) => mode === 'pop' ? `~${Math.round(val(d) / 1000).toLocaleString()}k` : mode === 'raw' ? val(d).toLocaleString() : `${val(d).toFixed(2)}%`);
+  }
+
+  function renderBias() {
+    if (!biasEl) return;
+    biasEl.innerHTML = '';
+    const rows = data.bias_comparison;
+    const W = Math.max(260, biasEl.clientWidth || 440), H = 260, m = { top: 28, right: 20, bottom: 32, left: 42 };
+    const x0 = d3.scaleBand().domain(rows.map((r) => r.clade)).range([m.left, W - m.right]).padding(0.25);
+    const x1 = d3.scaleBand().domain(['kits', 'living']).range([0, x0.bandwidth()]).padding(0.1);
+    const mx = d3.max(rows, (r) => Math.max(r.kits_share_pct, r.living_share_pct)) || 40;
+    const y = d3.scaleLinear().domain([0, mx * 1.18]).range([H - m.bottom, m.top]);
+    const svg = d3.select(biasEl).append('svg').attr('viewBox', `0 0 ${W} ${H}`).style('width', '100%').style('height', 'auto');
+    svg.append('g').attr('transform', `translate(0,${H - m.bottom})`).call(d3.axisBottom(x0)).selectAll('text').style('fill', 'var(--ink)').style('font-family', 'var(--font-mono)').style('font-weight', '700');
+    svg.append('g').attr('transform', `translate(${m.left},0)`).call(d3.axisLeft(y).ticks(5).tickFormat((d) => `${d}%`)).selectAll('text').style('fill', 'var(--ink-muted)').style('font-size', '10px');
+    svg.selectAll('g.grp').data(rows).join('g').attr('transform', (d) => `translate(${x0(d.clade)},0)`)
+      .selectAll('rect').data((d) => [{ k: 'kits', v: d.kits_share_pct, c: '#94a3b8' }, { k: 'living', v: d.living_share_pct, c: d.color }])
+      .join('rect').attr('x', (d) => x1(d.k) ?? 0).attr('y', (d) => y(d.v)).attr('width', x1.bandwidth()).attr('height', (d) => Math.max(1, y(0) - y(d.v))).attr('rx', 2).attr('fill', (d) => d.c);
+    svg.append('text').attr('x', m.left).attr('y', 14).style('font-size', '10.5px').style('fill', 'var(--ink-muted)').text('Gray = FTDNA kit share · Color = Est. living carriers (1.0×)');
+  }
+
+  function renderSpotlight() {
+    if (!spotEl) return;
+    const u5b1d = data.lookup.find((c) => c.clade === 'U5b1d');
+    const u5b1d1a5 = data.lookup.find((c) => c.clade === 'U5b1d1a5');
+    if (!u5b1d || !u5b1d1a5) return;
+    spotEl.innerHTML = `
+      <div class="card-head-row">
+        <div><h3 style="margin:0;">Ireland Hotspot Spotlight: <code>U5b1d</code> &rarr; <code>U5b1d1a5</code></h3><p class="small-note" style="margin:0.2rem 0 0;">While Finland dominates overall U5 (~19.4%), the deep <code>U5b1d</code> branch concentrates sharply in Ireland.</p></div>
+        <button type="button" class="btn-primary" id="spot-zoom" style="padding:0.35rem 0.72rem;font-size:0.78rem;">Zoom to U5b1d1a5</button>
+      </div>
+      <div class="lookup-metrics" style="margin-top:0.4rem;">
+        <span><strong>U5b1d:</strong> ${u5b1d.ie_count} of ${u5b1d.global_testers} kits in Ireland</span>
+        <span><strong>U5b1d1a5:</strong> ${u5b1d1a5.ie_count} of ${u5b1d1a5.global_testers} kits in Ireland (TMRCA ~328 CE, <code>C12123T</code>)</span>
+      </div>`;
+    spotEl.querySelector('#spot-zoom')?.addEventListener('click', () => onZoom('U5b1d1a5'));
+  }
+
+  document.querySelectorAll<HTMLButtonElement>('#geo-mode-toggle .seg-btn').forEach((b) => {
+    b.onclick = () => { mode = (b.dataset.mode as 'prev' | 'pop' | 'raw') || 'prev'; document.querySelectorAll('#geo-mode-toggle .seg-btn').forEach((x) => x.classList.toggle('active', x === b)); renderBars(); };
+  });
+  diaChk?.addEventListener('change', renderBars);
+  document.getElementById('export-geo-csv')?.addEventListener('click', () => {
+    downloadCsv('u5-24nation-heatmap.csv', ['Clade', 'Country', 'Count', 'Denominator', 'Prevalence_Pct', 'CI95_Low', 'CI95_High', 'Est_Living_1x'], data.heatmap.cells.map((c) => [c.clade, c.country, c.count, c.denominator ?? '', c.prevalence_pct, c.ci95_low ?? '', c.ci95_high ?? '', c.est_living_carriers ?? '']));
+  });
+  document.getElementById('export-geo-png')?.addEventListener('click', () => { void exportSvgWithCitation(barSvg, 'u5-country-share', 'png', `U5 Global Homelands · ${data.meta.tree_name}`); });
+  document.getElementById('export-geo-json')?.addEventListener('click', () => { downloadJson('u5-heatmap.json', { atlas: 'u5-mtdna-atlas', source: data.meta.tree_name }, data.heatmap); });
+
+  renderHeatmap(); renderBars(); renderBias(); renderSpotlight();
+  return { redraw: () => { renderHeatmap(); renderBars(); renderBias(); renderSpotlight(); } };
+}
