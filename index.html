@@ -174,8 +174,10 @@
                 <button type="button" class="seg-btn" data-metric="splits">New Branches</button>
               </div>
               <label class="toggle-chip"><input type="checkbox" id="ltt-show-climate" checked /><span>Paleoclimate</span></label>
+              <button type="button" class="btn-secondary" id="export-ltt-svg" style="padding:0.35rem 0.65rem;font-size:0.78rem;">SVG</button>
               <button type="button" class="btn-secondary" id="export-ltt-png" style="padding:0.35rem 0.65rem;font-size:0.78rem;">PNG</button>
               <button type="button" class="btn-secondary" id="export-ltt-csv" style="padding:0.35rem 0.65rem;font-size:0.78rem;">CSV</button>
+              <button type="button" class="btn-secondary" id="export-ltt-json" style="padding:0.35rem 0.65rem;font-size:0.78rem;">JSON</button>
               <details class="options-disclosure">
                 <summary>Smoothing</summary>
                 <div class="options-menu">
@@ -284,6 +286,7 @@
               <button type="button" class="btn-secondary" id="export-anc-svg" style="padding:0.35rem 0.65rem;font-size:0.78rem;">SVG</button>
               <button type="button" class="btn-secondary" id="export-anc-png" style="padding:0.35rem 0.65rem;font-size:0.78rem;">PNG</button>
               <button type="button" class="btn-secondary" id="export-anc-csv" style="padding:0.35rem 0.65rem;font-size:0.78rem;">CSV</button>
+              <button type="button" class="btn-secondary" id="export-anc-json" style="padding:0.35rem 0.65rem;font-size:0.78rem;">JSON</button>
             </div>
           </div>
 
@@ -314,6 +317,7 @@
           <div class="card anc-research-filters">
             <div class="anc-filter-field"><label for="anc-filter-sex">Sex:</label><select id="anc-filter-sex" class="select-input"><option value="all">All (&#9792; &amp; &#9794;)</option><option value="F">&#9792; Female</option><option value="M">&#9794; Male</option></select></div>
             <div class="anc-filter-field"><label for="anc-filter-ydna">Paired Y-DNA:</label><select id="anc-filter-ydna" class="select-input"><option value="all">All</option><option value="has">Has paired Y-DNA</option><option value="I">I / I2 (WHG/Neo)</option><option value="R1b">R1b (Steppe/BA)</option></select></div>
+            <span id="anc-active-filter-badge" class="anc-active-filter-pill" hidden></span>
             <button type="button" id="anc-filter-reset" class="btn-ghost" hidden>Reset filters</button>
           </div>
 
@@ -332,9 +336,10 @@
             </div>
             <div class="side-stack">
               <div class="card" id="anc-detail"></div>
-              <div class="card"><h3>Top Multi-Burial U5 Sites</h3><div id="anc-sites-strip" class="anc-sites-grid"></div></div>
             </div>
           </div>
+
+          <div class="card anc-sites-explorer" id="anc-sites-explorer"></div>
 
           <div class="grid-2">
             <div class="card deferred-table-card">
@@ -368,6 +373,7 @@
                 <button type="button" class="seg-btn" data-mode="raw">Raw Kits</button>
               </div>
               <button type="button" class="btn-secondary" id="export-geo-csv" style="padding:0.35rem 0.65rem;font-size:0.78rem;">CSV</button>
+              <button type="button" class="btn-secondary" id="export-geo-svg" style="padding:0.35rem 0.65rem;font-size:0.78rem;">SVG</button>
               <button type="button" class="btn-secondary" id="export-geo-png" style="padding:0.35rem 0.65rem;font-size:0.78rem;">PNG</button>
               <button type="button" class="btn-secondary" id="export-geo-json" style="padding:0.35rem 0.65rem;font-size:0.78rem;">JSON</button>
             </div>
@@ -431,6 +437,7 @@
               </div>
               <div class="controls-inline" style="flex-wrap:wrap;">
                 <select id="ladder-clade-select" class="select-input" aria-label="Select U5 clade for mutation ladder"></select>
+                <button type="button" class="btn-secondary" id="export-ladder-csv" style="padding:0.32rem 0.65rem;font-size:0.78rem;">Export Ladder CSV</button>
               </div>
             </div>
             <div class="suite-tries" style="margin:0 0 0.7rem;" id="ladder-quick-chips">
@@ -463,7 +470,7 @@
 
           <div class="grid-2">
             <div class="card"><h3>Coding vs. HVR Breakdown</h3><div id="var-stats-bars"></div></div>
-            <div class="card"><h3>Top Recurrent &amp; Back-Mutation Traps</h3><div class="table-scroll"><table class="data-table" id="var-traps-table"></table></div></div>
+            <div class="card"><div class="card-head-row" style="margin-bottom:0.4rem;"><h3 style="margin:0;">Top Recurrent &amp; Back-Mutation Traps</h3><button type="button" class="btn-secondary" id="export-traps-csv" style="padding:0.28rem 0.6rem;font-size:0.76rem;">Export Traps CSV</button></div><div class="table-scroll"><table class="data-table" id="var-traps-table"></table></div></div>
           </div>
 
           <div class="card">

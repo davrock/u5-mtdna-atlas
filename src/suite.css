@@ -1,4 +1,4 @@
-/* SHARED ACROSS ALL FOUR ATLASES. Canonical copy: ydna-world-atlas. Run scripts/sync_suite.sh after editing.
+/* SHARED ACROSS THE 3-TIER mtDNA ATLAS SUITE (mtdna-world-atlas, ireland-mtdna-atlas, u5-mtdna-atlas).
    Loaded after styles.css: suite bar, search, clade card, loading states, phone layout, contrast. */
 
 :root { --ink-faint: #5a6672; }
@@ -338,4 +338,162 @@ html[data-theme="dusk"] .usearch-box { box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35
 button.clade-link-btn[data-compare] {
   font-family: inherit;
   font-weight: 500;
+}
+
+/* Dual-lineage (mtDNA × Y-DNA) strip & enhanced site cards (Round 2) */
+.anc-dual-strip {
+  margin-bottom: 0.9rem;
+  padding-bottom: 0.75rem;
+  border-bottom: 1px solid var(--border);
+}
+.anc-dual-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.35rem 0.75rem;
+  margin-bottom: 0.45rem;
+}
+.anc-dual-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+.anc-dual-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.38rem;
+  padding: 0.3rem 0.68rem;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface-alt);
+  color: var(--ink);
+  font-size: 0.78rem;
+  cursor: pointer;
+  min-height: 32px;
+}
+.anc-dual-chip:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.anc-dual-chip.active,
+.anc-dual-chip[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 700;
+}
+.anc-dual-chip .dual-pair {
+  font-family: var(--font-mono);
+  font-weight: 700;
+}
+.anc-dual-chip .dual-meta {
+  font-size: 0.72rem;
+  color: var(--ink-muted);
+}
+html[data-theme="dusk"] .anc-dual-chip {
+  background: var(--surface-alt);
+  border-color: var(--border-strong);
+  color: var(--ink);
+}
+html[data-theme="dusk"] .anc-dual-chip.active,
+html[data-theme="dusk"] .anc-dual-chip[aria-pressed="true"] {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.anc-site-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.12rem 0.48rem;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--ink-muted);
+  white-space: nowrap;
+}
+.anc-site-pill.is-ydna {
+  font-family: var(--font-mono);
+  color: var(--accent);
+  border-color: var(--border-strong);
+}
+html[data-theme="dusk"] .anc-site-card {
+  background: var(--surface-alt);
+  border-color: var(--border-strong);
+}
+html[data-theme="dusk"] .anc-site-pill {
+  background: var(--surface);
+  border-color: var(--border-strong);
+  color: var(--ink);
+}
+html[data-theme="dusk"] .anc-site-pill.is-ydna {
+  color: var(--accent);
+}
+
+.anc-active-filter-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.22rem 0.62rem;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  border: 1px solid var(--accent);
+  color: var(--accent);
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.export-bar-inline {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+}
+.export-bar-inline .btn-secondary,
+.export-bar-inline .export-btn {
+  min-height: 32px;
+  padding: 0.25rem 0.62rem;
+  font-size: 0.78rem;
+}
+
+.act-spot-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-top: 0.55rem;
+}
+.act-spot-actions button {
+  min-height: 32px;
+  padding: 0.25rem 0.65rem;
+  font-size: 0.78rem;
+}
+
+.var-hit-row {
+  justify-content: space-between;
+}
+.var-hit-actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+@media (max-width: 720px) {
+  .anc-dual-chips {
+    gap: 0.35rem;
+  }
+  .anc-dual-chip {
+    font-size: 0.74rem;
+    padding: 0.26rem 0.55rem;
+  }
+  .export-bar-inline {
+    width: 100%;
+  }
+  .var-hit-row {
+    flex-direction: column;
+    align-items: flex-start;
+  }
 }

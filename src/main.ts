@@ -37,7 +37,13 @@ let restPromise: Promise<void> = Promise.resolve();
 let lttCtrl: ReturnType<typeof initLttModule> | null = null;
 let phyloCtrl: ReturnType<typeof initPhyloExplorer> | null = null;
 let geoCtrl: ReturnType<typeof initGeoExplorer> | null = null;
-type MapCtrl = { redraw: () => void; focusSample: (code: string) => void };
+type MapCtrl = {
+  redraw: () => void;
+  focusSample: (code: string) => void;
+  filterByClade: (clade: string | null) => void;
+  filterByEra: (minYear: number | null, maxYear: number) => void;
+  filterByDualLineage: (mtGroup: string, yPrefix: string) => void;
+};
 let mapCtrl: MapCtrl | null = null;
 let mapPromise: Promise<MapCtrl> | null = null;
 let compareCtrl: MrcaCompareController | null = null;
@@ -54,7 +60,7 @@ function switchTab(tab: string, push = true) {
   });
   document.querySelectorAll<HTMLElement>('[role="tabpanel"]').forEach((p) => { p.hidden = p.id !== `panel-${activeTab}`; });
   tipApi.hideTip();
-  if (activeTab === 'ltt') lttCtrl = lttCtrl ?? initLttModule(DATA, tipApi.showTip, tipApi.hideTip, zoomClade);
+  if (activeTab === 'ltt') lttCtrl = lttCtrl ?? initLttModule(DATA, tipApi.showTip, tipApi.hideTip, zoomClade, openAncientEra);
   else if (activeTab === 'phylo') {
     phyloCtrl = phyloCtrl ?? initPhyloExplorer(
       DATA,
@@ -68,7 +74,7 @@ function switchTab(tab: string, push = true) {
         syncUrlState('phylo', c);
       },
     );
-  } else if (activeTab === 'geo') geoCtrl = geoCtrl ?? initGeoExplorer(DATA, tipApi.showTip, tipApi.hideTip, zoomClade, openCompare);
+  } else if (activeTab === 'geo') geoCtrl = geoCtrl ?? initGeoExplorer(DATA, tipApi.showTip, tipApi.hideTip, zoomClade, openCompare, openAncientClade);
   else if (activeTab === 'ancient') void ensureMap();
   if (activeTab === 'ltt' && lttCtrl) lttCtrl.redraw();
   if (activeTab === 'phylo' && phyloCtrl) phyloCtrl.redraw();
@@ -101,7 +107,26 @@ function openCompare(clade: string) {
   document.getElementById('panel-compare')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
-function ensureMap(sample?: string): Promise<MapCtrl> {
+function openComparePair(cladeA: string, cladeB: string) {
+  switchTab('compare', true);
+  compareCtrl?.setPair(cladeA, cladeB, true);
+  document.getElementById('panel-compare')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function openAncientClade(clade: string) {
+  switchTab('ancient', true);
+  void ensureMap({ clade });
+  document.getElementById('panel-ancient')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function openAncientEra(minYear: number, maxYear: number) {
+  switchTab('ancient', true);
+  void ensureMap({ minYear, maxYear });
+  document.getElementById('panel-ancient')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function ensureMap(target?: string | { sample?: string; clade?: string; minYear?: number | null; maxYear?: number }): Promise<MapCtrl> {
+  const opts = typeof target === 'string' ? { sample: target } : (target ?? {});
   if (!mapPromise) {
     mapPromise = (async () => {
       await restPromise;
@@ -124,6 +149,7 @@ function ensureMap(sample?: string): Promise<MapCtrl> {
             zoomClade(clade, [...ancestors].reverse());
           },
           onCompare: openCompare,
+          onComparePair: openComparePair,
         },
       );
       mapCtrl = ctrl;
@@ -132,9 +158,15 @@ function ensureMap(sample?: string): Promise<MapCtrl> {
     })();
   }
   return mapPromise.then((ctrl) => {
-    if (sample) {
-      activeSample = sample;
-      ctrl.focusSample(sample);
+    if (opts.sample) {
+      activeSample = opts.sample;
+      ctrl.focusSample(opts.sample);
+    } else if (opts.clade) {
+      activeSample = null;
+      ctrl.filterByClade(opts.clade);
+    } else if (opts.maxYear !== undefined) {
+      activeSample = null;
+      ctrl.filterByEra(opts.minYear ?? null, opts.maxYear);
     } else {
       ctrl.redraw();
     }
@@ -189,7 +221,7 @@ async function boot() {
     card.addEventListener('blur', tipApi.hideTip);
   });
   hydrateOverview();
-  initVariantTriage(DATA, zoomClade);
+  initVariantTriage(DATA, zoomClade, openCompare);
   const tabBtns = Array.from(document.querySelectorAll<HTMLButtonElement>('[role="tab"]'));
   tabBtns.forEach((b, idx) => {
     b.onclick = () => switchTab((b.dataset.panel || 'panel-ltt').replace('panel-', ''), true);

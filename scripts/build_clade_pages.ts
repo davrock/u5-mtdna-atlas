@@ -2,7 +2,7 @@
  * Generates flagship static HTML dossier pages (`dist/clade/<slug>/index.html`),
  * an interactive sortable/filterable directory (`dist/clade/index.html`) with URL sync
  * and formula-safe RFC 4180 CSV export, shared Calm Editorial + Soft Dusk + @media print
- * stylesheet (`dist/clade/clade.css`), and `dist/sitemap.xml` for all 184 U5 mtDNA clades.
+ * stylesheet (`dist/clade/clade.css`), and `dist/sitemap.xml` for all indexed U5 mtDNA clades.
  *
  * Pure aggregate Mitotree & published academic ancient DNA data only — zero PII (EU GDPR-clean).
  * Strictly erasable TypeScript for Node 22 compatibility.
@@ -15,7 +15,7 @@ import * as d3 from 'd3';
 import { feature } from 'topojson-client';
 import type { AncientSample, CountryStat, LookupClade, U5AtlasData } from '../src/types.ts';
 import { discoverMtUrl, getAncientCitation, MTDNA_CLIMATE_HORIZONS, yfullMtUrl } from '../src/utils/editorialAtlas.ts';
-import { buildFullPaths, cladeSlug, csvCell, orientRootFirst } from '../src/utils/lineage.ts';
+import { buildFullPaths, cladeSlug, csvCell, orientRootFirst, selectDefaultPartner } from '../src/utils/lineage.ts';
 
 export const BASE_URL = 'https://davrock.github.io/u5-mtdna-atlas';
 export const ROOT_CLADE = 'U5';
@@ -568,17 +568,19 @@ export function renderMiniMapSvg(
   const padLat = Math.max(5.5, latSpan * 0.28);
   const minLon = Math.max(-175, rawMinLon - padLon);
   const maxLon = Math.min(175, rawMaxLon + padLon);
-  const minLat = Math.max(-55, rawMinLat - padLat);
+  const minLat = Math.max(-60, rawMinLat - padLat);
   const maxLat = Math.min(78, rawMaxLat + padLat);
 
-  const bbox: d3.GeoPermissibleObjects = {
-    type: 'Feature',
-    geometry: {
-      type: 'MultiPoint',
-      coordinates: [[minLon, minLat], [maxLon, maxLat]],
-    },
-    properties: {},
-  };
+  const bbox: d3.GeoPermissibleObjects = lonSpan > 180
+    ? { type: 'Sphere' }
+    : {
+        type: 'Feature',
+        geometry: {
+          type: 'MultiPoint',
+          coordinates: [[minLon, minLat], [maxLon, maxLat]],
+        },
+        properties: {},
+      };
   const scopedWorld = lonSpan > 180 ? worldFeatures : filterWorldForBounds(worldFeatures, minLon, maxLon, minLat, maxLat);
   const proj = (lonSpan > 180 ? d3.geoNaturalEarth1() : d3.geoMercator()).fitExtent(
     [[18, 16], [W - 18, H - 16]],
@@ -965,7 +967,7 @@ export function renderCladePageHtml(c: LookupClade, ctx: CladeContext): string {
     ? `<div class="geo-callouts">
         ${topHomeland ? `<div class="geo-callout"><div class="geo-callout-lbl">Top Non-Diaspora Homeland</div><div class="geo-callout-val">${esc(topHomeland.country)}</div><div class="geo-callout-sub">${fmtPct(topHomeland.prevalence_pct)} adjusted share (${topHomeland.count.toLocaleString('en')} kits)</div></div>` : ''}
         <div class="geo-callout"><div class="geo-callout-lbl">Ireland-EKA Footprint</div><div class="geo-callout-val">${c.ie_count.toLocaleString('en')} ${c.ie_count === 1 ? 'kit' : 'kits'}</div><div class="geo-callout-sub">${iePctOfClade.toFixed(1)}% of global ${esc(c.clade)}</div></div>
-        ${topLiving ? `<div class="geo-callout"><div class="geo-callout-lbl">Largest Living Pool (1.0&times;)</div><div class="geo-callout-val">${esc(topLiving.country)}</div><div class="geo-callout-sub">~${fmtCompact(topLiving.est_living_carriers!)} est. carriers (full pop.)</div></div>` : ''}
+        ${topLiving ? `<div class="geo-callout"><div class="geo-callout-lbl">Largest Living Pool (1.0&times;)</div><div class="geo-callout-val">${esc(topLiving.country)}</div><div class="geo-callout-sub">~${fmtCompact(topLiving.est_living_carriers!)} est. carriers (1.0&times; full national pop.)</div></div>` : ''}
       </div>
       <div class="scroll-x"><table><thead><tr><th>Country</th><th class="num">Kits</th><th class="num">Share %</th><th class="bar-cell">Relative</th><th class="num">95% CI</th><th class="num">Est. Living (1.0&times;)</th></tr></thead><tbody>${nonZeroCountries.slice(0, 14).map((r) => {
         const w = r.prevalence_pct ? Math.min(100, Math.max(3, (r.prevalence_pct / maxPrev) * 100)) : 0;
@@ -977,7 +979,7 @@ export function renderCladePageHtml(c: LookupClade, ctx: CladeContext): string {
 
   const comparePartner = siblings.length
     ? siblings[0].clade
-    : (c.clade === 'U5a1' ? 'U5b1' : 'U5a1');
+    : selectDefaultPartner(c.clade, 'U5a1', 'U5b1');
 
   return `<!doctype html>
 <html lang="en">
@@ -1050,7 +1052,7 @@ ${SUITE_BAR(false)}
   </section>
 
   <section class="panel">
-    <div class="panel-head"><h2>Modern Country Prevalence &amp; Homelands</h2><span class="faint">Adjusted tester share (0-count countries hidden)</span></div>
+    <div class="panel-head"><h2>Modern Country Prevalence &amp; Homelands</h2><span class="faint">Adjusted tester share &middot; 1.0&times; full national population weighting (0-count countries hidden)</span></div>
     ${countriesSection}
   </section>
 
@@ -1068,13 +1070,13 @@ ${SUITE_BAR(false)}
     </div>
   </section>
 
-  <footer><span>Aggregate public ${esc(data.meta.tree_name)} (${esc(day)}) &amp; published ancient genomes — zero PII (EU GDPR-clean).</span>${HITS_BADGE}</footer>
+  <footer><span>Aggregate public ${esc(data.meta.tree_name)} (${esc(day)}) &amp; published ancient genomes &middot; 1.0&times; full-population maternal carrier weighting &mdash; zero PII (EU GDPR-clean).</span>${HITS_BADGE}</footer>
 </main>
 ${THEME_JS}
 <script>(function(){
-var C=${JSON.stringify(citation)};
-var M=${JSON.stringify(forum.markdown)};
-var B=${JSON.stringify(forum.bbcode)};
+var C=${JSON.stringify(citation).replace(/</g, '\\u003c')};
+var M=${JSON.stringify(forum.markdown).replace(/</g, '\\u003c')};
+var B=${JSON.stringify(forum.bbcode).replace(/</g, '\\u003c')};
 var J=${JSON.stringify(jsonPayload).replace(/</g, '\\u003c')};
 var st=document.getElementById('copy-status');
 function say(msg){if(!st)return;st.textContent=msg;setTimeout(function(){if(st.textContent===msg)st.textContent='';},2400);}
@@ -1082,7 +1084,7 @@ function cp(txt,msg){if(navigator.clipboard&&navigator.clipboard.writeText){navi
 var bc=document.getElementById('btn-cite');if(bc)bc.onclick=function(){cp(C,'Citation copied');};
 var bm=document.getElementById('btn-md');if(bm)bm.onclick=function(){cp(M,'Markdown summary copied');};
 var bb=document.getElementById('btn-bb');if(bb)bb.onclick=function(){cp(B,'BBCode summary copied');};
-var bj=document.getElementById('btn-json');if(bj)bj.onclick=function(){var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(J,null,2)],{type:'application/json'}));a.download=${JSON.stringify(`u5-${slug}.json`)};a.click();say('Downloaded JSON');};
+var bj=document.getElementById('btn-json');if(bj)bj.onclick=function(){var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(J,null,2)],{type:'application/json'}));a.download=${JSON.stringify(`u5-${slug}.json`).replace(/</g, '\\u003c')};a.click();say('Downloaded JSON');};
 var bp=document.getElementById('btn-print');if(bp)bp.onclick=function(){window.print();};
 })();</script>
 </body>
@@ -1151,7 +1153,7 @@ ${SUITE_BAR(true)}
   </header>
   <ul class="ranked-grid" id="grid"></ul>
   <p class="idx-empty" id="empty" hidden>No U5 clades match those filters. Clear a trait pill or widen your search.</p>
-  <footer><span>Aggregate public ${esc(data.meta.tree_name)} — zero PII (EU GDPR-clean).</span>${HITS_BADGE}</footer>
+  <footer><span>Aggregate public ${esc(data.meta.tree_name)} &middot; 1.0&times; full-population maternal carrier weighting &mdash; zero PII (EU GDPR-clean).</span>${HITS_BADGE}</footer>
 </main>
 ${THEME_JS}
 <script>(function(){

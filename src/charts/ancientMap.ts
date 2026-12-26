@@ -2,10 +2,11 @@ import * as d3 from 'd3';
 import { feature } from 'topojson-client';
 import countriesAtlas from 'world-atlas/countries-110m.json';
 import type { AncientSample, U5AtlasData } from '../types';
+import { mountAncientInsights, type AncientInsightsController } from '../utils/ancientInsights';
 import { copyText } from '../utils/atlasTools';
 import { discoverMtUrl, getAncientCitation, ISO_NUM_TO_COUNTRY, yfullMtUrl } from '../utils/editorialAtlas';
-import { cladeSlug } from '../utils/lineage';
-import { downloadCsv, exportSvgWithCitation } from '../utils/researchExport';
+import { cladeSlug, mtGroupOf, normalizeYdnaPrefix, ydnaOf } from '../utils/lineage';
+import { downloadCsv, downloadJson, exportSvgWithCitation } from '../utils/researchExport';
 import { escapeHtml, fmtYear, type TipFn } from './ltt';
 
 const PRESETS: Record<string, { center: [number, number]; scale: number }> = {
@@ -16,7 +17,7 @@ const PRESETS: Record<string, { center: [number, number]; scale: number }> = {
 };
 
 const ERAS = [
-  { id: 'paleo', label: 'Paleolithic', cutoff: -10000, min: -99999, max: -10000 },
+  { id: 'paleo', label: 'Paleolithic', cutoff: -10000, min: null as number | null, max: -10000 },
   { id: 'meso', label: 'Mesolithic', cutoff: -4500, min: -10000, max: -4500 },
   { id: 'neo', label: 'Neolithic', cutoff: -2000, min: -4500, max: -2000 },
   { id: 'ba', label: 'Bronze Age', cutoff: -800, min: -2000, max: -800 },
@@ -38,6 +39,15 @@ export interface AncientMapCallbacks {
   onOpenClade?: (clade: string, ancestors?: string[]) => void;
   onZoomTree?: (clade: string, ancestors?: string[]) => void;
   onCompare?: (clade: string) => void;
+  onComparePair?: (cladeA: string, cladeB: string) => void;
+}
+
+export interface AncientMapController {
+  redraw: () => void;
+  focusSample: (code: string) => void;
+  filterByClade: (clade: string | null) => void;
+  filterByEra: (minYear: number | null, maxYear: number) => void;
+  filterByDualLineage: (mtGroup: string, yPrefix: string) => void;
 }
 
 export async function initAncientMapModule(
@@ -46,7 +56,7 @@ export async function initAncientMapModule(
   hideTip: () => void,
   cbOrFn?: ((code: string) => void) | AncientMapCallbacks,
   onCompareLegacy?: (clade: string) => void,
-) {
+): Promise<AncientMapController> {
   const callbacks: AncientMapCallbacks =
     typeof cbOrFn === 'function'
       ? { onSelectSample: cbOrFn, onCompare: onCompareLegacy }
@@ -60,8 +70,17 @@ export async function initAncientMapModule(
   const sexSel = document.getElementById('anc-filter-sex') as HTMLSelectElement | null;
   const ydnaSel = document.getElementById('anc-filter-ydna') as HTMLSelectElement | null;
   const resetBtn = document.getElementById('anc-filter-reset') as HTMLButtonElement | null;
+  const badgeEl = document.getElementById('anc-active-filter-badge');
   const searchInput = document.getElementById('anc-search-input') as HTMLInputElement | null;
-  if (!stage) return { redraw: () => {}, focusSample: () => {} };
+  if (!stage) {
+    return {
+      redraw: () => {},
+      focusSample: () => {},
+      filterByClade: () => {},
+      filterByEra: () => {},
+      filterByDualLineage: () => {},
+    };
+  }
 
   const allGeo = data.ancient.geocoded;
   const allPend = data.ancient.pending_coords;
@@ -86,20 +105,52 @@ export async function initAncientMapModule(
   const hotMap = new Map((lookupU5?.countries ?? []).filter((r) => r.prevalence_pct !== null).map((r) => [r.country, r.prevalence_pct!]));
   const maxHot = d3.max([...hotMap.values()]) || 1;
 
-  let group = 'ALL', culture: string | null = null, qText = '', preset = 'europe', pinned: string | null = null, timer: number | null = null, curSvg: SVGSVGElement | null = null;
+  let group = 'ALL';
+  let culture: string | null = null;
+  let qText = '';
+  let preset = 'europe';
+  let pinned: string | null = null;
+  let timer: number | null = null;
+  let curSvg: SVGSVGElement | null = null;
+  let activeCladeFilter: string | null = null;
+  let activeEraMin: number | null = null;
+  let activeEraMax: number | null = null;
+  let activeEraId: string | null = null;
+  let activeDualFilter: { mt: string; y: string } | null = null;
+  let insightsCtrl: AncientInsightsController | null = null;
 
   function filtered(): AncientSample[] {
     const cut = slider ? Number(slider.value) : 1600;
-    const sx = sexSel?.value || 'all', yd = ydnaSel?.value || 'all', q = qText.trim().toLowerCase();
+    const sx = sexSel?.value || 'all';
+    const yd = ydnaSel?.value || 'all';
+    const q = qText.trim().toLowerCase();
     const cDef = CULTURES.find((x) => x.key === culture);
+    const clLower = activeCladeFilter ? activeCladeFilter.toLowerCase() : null;
     return allGeo.filter((s) => {
-      if (s.year_mean !== null && s.year_mean > cut) return false;
+      if (activeEraMin !== null && (s.year_mean === null || s.year_mean < activeEraMin)) return false;
+      if (activeEraMax !== null) {
+        if (s.year_mean === null || s.year_mean > activeEraMax) return false;
+      } else if (s.year_mean !== null && s.year_mean > cut) {
+        return false;
+      }
       if (group !== 'ALL' && s.group !== group) return false;
       if (sx !== 'all' && s.sex !== sx) return false;
       if (yd === 'has' && !s.haplogroup_y) return false;
       if (yd === 'I' && !(s.haplogroup_y || '').startsWith('I')) return false;
-      if (yd === 'R1b' && !(s.haplogroup_y || '').startsWith('R-')) return false;
+      if (yd === 'R1b' && !(s.haplogroup_y || '').startsWith('R-') && !(s.haplogroup_y || '').startsWith('R1b')) return false;
       if (cDef && !cDef.match.test(`${s.culture} ${s.time_period} ${s.site}`)) return false;
+      if (clLower) {
+        const matchCl =
+          s.haplogroup.toLowerCase() === clLower ||
+          (s.mrca || '').toLowerCase() === clLower ||
+          (s.ancestors || []).some((a) => a.toLowerCase() === clLower);
+        if (!matchCl) return false;
+      }
+      if (activeDualFilter) {
+        if (mtGroupOf(s) !== activeDualFilter.mt || normalizeYdnaPrefix(ydnaOf(s)) !== activeDualFilter.y) {
+          return false;
+        }
+      }
       if (q && !`${s.code} ${s.name} ${s.haplogroup} ${s.site} ${s.country} ${s.culture} ${s.haplogroup_y || ''}`.toLowerCase().includes(q)) return false;
       return true;
     });
@@ -183,8 +234,39 @@ export async function initAncientMapModule(
     });
   }
 
+  function updateFilterBadge() {
+    if (!badgeEl) return;
+    const parts: string[] = [];
+    if (activeCladeFilter) parts.push(`Clade: ${activeCladeFilter}`);
+    if (activeDualFilter) parts.push(`Pair: ${activeDualFilter.mt} × ${activeDualFilter.y}`);
+    if (activeEraMin !== null || activeEraMax !== null) {
+      const lo = activeEraMin !== null ? fmtYear(activeEraMin) : 'Earliest';
+      const hi = activeEraMax !== null ? fmtYear(activeEraMax) : '1600 CE';
+      parts.push(`Era: ${lo} – ${hi}`);
+    }
+    if (parts.length) {
+      badgeEl.textContent = parts.join(' · ');
+      badgeEl.hidden = false;
+    } else {
+      badgeEl.textContent = '';
+      badgeEl.hidden = true;
+    }
+  }
+
   function redraw() {
-    if (resetBtn) resetBtn.hidden = !(group !== 'ALL' || culture !== null || (sexSel?.value || 'all') !== 'all' || (ydnaSel?.value || 'all') !== 'all' || qText.trim());
+    const hasFilter = Boolean(
+      group !== 'ALL' ||
+        culture !== null ||
+        (sexSel?.value || 'all') !== 'all' ||
+        (ydnaSel?.value || 'all') !== 'all' ||
+        qText.trim() ||
+        activeCladeFilter !== null ||
+        activeEraMin !== null ||
+        activeEraMax !== null ||
+        activeDualFilter !== null,
+    );
+    if (resetBtn) resetBtn.hidden = !hasFilter;
+    updateFilterBadge();
     const rows = filtered();
     document.getElementById('anc-year-label')!.textContent = fmtYear(slider ? Number(slider.value) : 1600);
     document.getElementById('anc-count-label')!.textContent = `${rows.length} shown`;
@@ -216,7 +298,7 @@ export async function initAncientMapModule(
     });
     g.selectAll('circle.pin').data(pts).join('circle').attr('cx', (d) => d.x).attr('cy', (d) => d.y)
       .attr('r', (d) => d.s.code === pinned ? 7 : d.s.country === 'Ireland' ? 5.2 : 3.9)
-      .attr('fill', (d) => d.s.color).attr('fill-opacity', 0.82).attr('stroke', (d) => d.s.code === pinned ? 'var(--ink)' : '#fff').attr('stroke-width', (d) => d.s.code === pinned ? 2 : 0.7).style('cursor', 'pointer')
+      .attr('fill', (d) => d.s.color).attr('fill-opacity', 0.82).attr('stroke', (d) => d.s.code === pinned ? 'var(--ink)' : 'var(--surface)').attr('stroke-width', (d) => d.s.code === pinned ? 2 : 0.7).style('cursor', 'pointer')
       .on('mousemove', (ev, d) => showTip(ev, `<strong>${d.s.sex === 'F' ? '♀ ' : d.s.sex === 'M' ? '♂ ' : ''}${escapeHtml(d.s.name)}</strong><br/><code>${escapeHtml(d.s.haplogroup)}</code> · ${fmtYear(d.s.year_mean)}<br/>${escapeHtml(d.s.country)}`))
       .on('mouseleave', hideTip).on('click', (_ev, d) => focusSample(d.s.code));
     const zoom = d3.zoom<SVGSVGElement, unknown>().scaleExtent([0.8, 16]).on('zoom', (ev) => g.attr('transform', ev.transform));
@@ -243,55 +325,155 @@ export async function initAncientMapModule(
     renderDetail(pinned ? byCodeLower.get(pinned.toLowerCase()) ?? null : rows.find((x) => /killuragh|cheddar|loschbour/i.test(x.name)) ?? rows[0] ?? null);
   }
 
-  function focusSample(code: string) {
-    const hit = byCodeLower.get(code.toLowerCase());
-    if (!hit) return;
-    pinned = hit.code;
-    if (slider && hit.year_mean !== null && hit.year_mean > Number(slider.value)) {
-      slider.value = String(Math.max(1600, Math.ceil(hit.year_mean / 100) * 100));
-    }
-    if (group !== 'ALL' && hit.group !== group) {
-      group = 'ALL';
-      drawPills();
-    }
-    if (sexSel && sexSel.value !== 'all' && hit.sex !== sexSel.value) sexSel.value = 'all';
-    if (ydnaSel && ydnaSel.value !== 'all') ydnaSel.value = 'all';
-    callbacks.onSelectSample?.(hit.code);
-    redraw();
-  }
-
   const pillsEl = document.getElementById('anc-filter-pills');
   const drawPills = () => {
     if (!pillsEl) return;
     pillsEl.innerHTML = ['ALL', 'U5a1', 'U5a2', 'U5b1', 'U5b2', 'U5b3'].map((g) => `<button type="button" class="legend-btn ${group === g ? 'active' : ''}" data-g="${g}">${g === 'ALL' ? 'All U5' : g}</button>`).join('');
     pillsEl.querySelectorAll<HTMLButtonElement>('[data-g]').forEach((b) => { b.onclick = () => { group = b.dataset.g!; drawPills(); redraw(); }; });
   };
+
   const eraEl = document.getElementById('anc-era-strip');
-  if (eraEl) {
-    eraEl.innerHTML = ERAS.map((e) => `<button type="button" class="era-chip" data-c="${e.cutoff}"><strong>${e.label}</strong> <span>${allGeo.filter((s) => s.year_mean !== null && s.year_mean > e.min && s.year_mean <= e.max).length}</span></button>`).join('');
-    eraEl.querySelectorAll<HTMLButtonElement>('[data-c]').forEach((b) => { b.onclick = () => { if (slider) slider.value = b.dataset.c!; redraw(); }; });
-  }
+  const drawEras = () => {
+    if (!eraEl) return;
+    eraEl.innerHTML = ERAS.map((e) => {
+      const cnt = allGeo.filter((s) => s.year_mean !== null && (e.min === null || s.year_mean >= e.min) && s.year_mean <= e.max).length;
+      return `<button type="button" class="era-chip${activeEraId === e.id ? ' active' : ''}" data-eid="${e.id}" data-c="${e.cutoff}"><strong>${e.label}</strong> <span>${cnt}</span></button>`;
+    }).join('');
+    eraEl.querySelectorAll<HTMLButtonElement>('[data-eid]').forEach((b) => {
+      b.onclick = () => {
+        const hit = ERAS.find((e) => e.id === b.dataset.eid);
+        if (!hit) return;
+        if (activeEraId === hit.id) {
+          activeEraId = null;
+          activeEraMin = null;
+          activeEraMax = null;
+          if (slider) slider.value = '1600';
+          drawEras();
+          redraw();
+        } else {
+          filterByEra(hit.min, hit.max);
+        }
+      };
+    });
+  };
+
   const cEl = document.getElementById('anc-culture-grid');
   const drawCult = () => {
     if (!cEl) return;
     cEl.innerHTML = CULTURES.map((c) => `<button type="button" class="culture-card ${culture === c.key ? 'active' : ''}" data-ck="${c.key}"><strong>${c.label}</strong><span>${allGeo.filter((s) => c.match.test(`${s.culture} ${s.time_period} ${s.site}`)).length} burials</span></button>`).join('');
     cEl.querySelectorAll<HTMLButtonElement>('[data-ck]').forEach((b) => { b.onclick = () => { culture = culture === b.dataset.ck ? null : b.dataset.ck!; drawCult(); redraw(); }; });
   };
-  const sEl = document.getElementById('anc-sites-strip');
-  if (sEl) {
-    const bm = new Map<string, { n: number; c: string }>();
-    for (const s of allGeo) { if (!s.site || s.site.length < 3) continue; const e = bm.get(s.site) ?? { n: 0, c: s.country }; e.n++; bm.set(s.site, e); }
-    sEl.innerHTML = [...bm.entries()].sort((a, b) => b[1].n - a[1].n).slice(0, 8).map(([st, v]) => `<button type="button" class="site-chip" data-st="${escapeHtml(st)}"><strong>${escapeHtml(st)}</strong> <span>${v.n} · ${escapeHtml(v.c)}</span></button>`).join('');
-    sEl.querySelectorAll<HTMLButtonElement>('[data-st]').forEach((b) => { b.onclick = () => { qText = b.dataset.st!; if (searchInput) searchInput.value = qText; redraw(); }; });
+
+  function resetAllFilters() {
+    group = 'ALL';
+    culture = null;
+    qText = '';
+    activeCladeFilter = null;
+    activeEraMin = null;
+    activeEraMax = null;
+    activeEraId = null;
+    activeDualFilter = null;
+    if (searchInput) searchInput.value = '';
+    if (sexSel) sexSel.value = 'all';
+    if (ydnaSel) ydnaSel.value = 'all';
+    if (slider) slider.value = '1600';
+    drawPills();
+    drawCult();
+    drawEras();
+    insightsCtrl?.setActiveDual(null);
   }
 
-  slider?.addEventListener('input', redraw); modernChk?.addEventListener('change', redraw); sexSel?.addEventListener('change', redraw); ydnaSel?.addEventListener('change', redraw);
+  function focusSample(code: string) {
+    const hit = byCodeLower.get(code.toLowerCase());
+    if (!hit) return;
+    resetAllFilters();
+    pinned = hit.code;
+    if (slider && hit.year_mean !== null && hit.year_mean > Number(slider.value)) {
+      slider.value = String(Math.max(1600, Math.ceil(hit.year_mean / 100) * 100));
+    }
+    callbacks.onSelectSample?.(hit.code);
+    redraw();
+  }
+
+  function filterByClade(clade: string | null) {
+    resetAllFilters();
+    activeCladeFilter = clade && clade.trim() ? clade.trim() : null;
+    pinned = null;
+    redraw();
+  }
+
+  function filterByEra(minYear: number | null, maxYear: number) {
+    resetAllFilters();
+    activeEraMin = minYear;
+    activeEraMax = maxYear;
+    const matched = ERAS.find((e) => e.min === minYear && e.max === maxYear);
+    activeEraId = matched?.id ?? null;
+    if (slider) slider.value = String(Math.min(1600, Math.max(-32000, maxYear)));
+    pinned = null;
+    drawEras();
+    redraw();
+  }
+
+  function filterByDualLineage(mtGroup: string, yPrefix: string) {
+    if (!mtGroup || !yPrefix) {
+      activeDualFilter = null;
+      insightsCtrl?.setActiveDual(null);
+      redraw();
+      return;
+    }
+    resetAllFilters();
+    activeDualFilter = { mt: mtGroup, y: yPrefix };
+    pinned = null;
+    insightsCtrl?.setActiveDual(activeDualFilter);
+    redraw();
+  }
+
+  insightsCtrl = mountAncientInsights({
+    containerId: 'anc-sites-explorer',
+    atlasSlug: 'u5-mtdna-atlas',
+    samples: allSamples,
+    mappedClades: lookupSet,
+    onFilterSite: (site) => {
+      resetAllFilters();
+      qText = site.site;
+      if (searchInput) searchInput.value = site.site;
+      const geoFirst = site.samples.find((sm) => allGeo.some((g) => g.code === sm.code));
+      pinned = geoFirst?.code ?? site.samples[0]?.code ?? null;
+      redraw();
+      stage?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    },
+    onComparePair: (a, b) => {
+      if (callbacks.onComparePair) callbacks.onComparePair(a, b);
+      else callbacks.onCompare?.(a);
+    },
+    onFilterDual: (mt, y) => {
+      filterByDualLineage(mt, y);
+    },
+  });
+
+  slider?.addEventListener('input', () => {
+    activeEraMin = null;
+    activeEraMax = null;
+    activeEraId = null;
+    drawEras();
+    redraw();
+  });
+  modernChk?.addEventListener('change', redraw);
+  sexSel?.addEventListener('change', redraw);
+  ydnaSel?.addEventListener('change', redraw);
   searchInput?.addEventListener('input', () => { qText = searchInput.value; redraw(); });
-  resetBtn?.addEventListener('click', () => { group = 'ALL'; culture = null; qText = ''; if (searchInput) searchInput.value = ''; if (sexSel) sexSel.value = 'all'; if (ydnaSel) ydnaSel.value = 'all'; drawPills(); drawCult(); redraw(); });
+  resetBtn?.addEventListener('click', () => {
+    resetAllFilters();
+    redraw();
+  });
   document.querySelectorAll<HTMLButtonElement>('[data-map-view]').forEach((b) => { b.onclick = () => { preset = b.dataset.mapView!; document.querySelectorAll('[data-map-view]').forEach((x) => x.classList.toggle('active', x === b)); redraw(); }; });
   playBtn?.addEventListener('click', () => {
     if (!slider) return;
     if (timer) { window.clearInterval(timer); timer = null; playBtn.innerHTML = '&#9654; Play Timeline'; return; }
+    activeEraMin = null;
+    activeEraMax = null;
+    activeEraId = null;
+    drawEras();
     if (Number(slider.value) >= 1600) slider.value = '-32000';
     playBtn.innerHTML = '&#10074;&#10074; Pause';
     timer = window.setInterval(() => { const n = Number(slider.value) + 1500; if (n > 1600) { slider.value = '1600'; window.clearInterval(timer!); timer = null; playBtn.innerHTML = '&#9654; Play Timeline'; } else slider.value = String(n); redraw(); }, 450);
@@ -301,7 +483,10 @@ export async function initAncientMapModule(
   document.getElementById('export-anc-csv')?.addEventListener('click', () => {
     downloadCsv('u5-ancient-burials.csv', ['Code', 'Name', 'Sex', 'mtDNA', 'PairedY', 'YearMean', 'Country', 'Site', 'Culture', 'Lat', 'Lon'], filtered().map((r) => [r.code, r.name, r.sex, r.haplogroup, r.haplogroup_y || '', r.year_mean, r.country, r.site, r.culture, r.lat, r.lon]));
   });
+  document.getElementById('export-anc-json')?.addEventListener('click', () => {
+    downloadJson('u5-ancient-burials.json', { atlas: 'u5-mtdna-atlas', source: data.meta.tree_name, privacy: 'aggregate-zero-pii' }, filtered());
+  });
 
-  drawPills(); drawCult(); redraw();
-  return { redraw, focusSample };
+  drawPills(); drawEras(); drawCult(); redraw();
+  return { redraw, focusSample, filterByClade, filterByEra, filterByDualLineage };
 }

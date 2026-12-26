@@ -1,10 +1,15 @@
 import type { LookupClade, U5AtlasData } from '../types';
 import { cladeSlug, orientRootFirst } from '../utils/lineage';
+import { downloadCsv } from '../utils/researchExport';
 import { escapeHtml, fmtYear } from './ltt';
 
 type TrapFilter = 'all' | 'coding' | 'hvr';
 
-export function initVariantTriage(data: U5AtlasData, onZoom: (c: string) => void) {
+export function initVariantTriage(
+  data: U5AtlasData,
+  onZoom: (c: string) => void,
+  onCompare?: (c: string) => void,
+) {
   const ladderEl = document.getElementById('backbone-ladder');
   const ladderSel = document.getElementById('ladder-clade-select') as HTMLSelectElement | null;
   const ladderSummary = document.getElementById('ladder-summary');
@@ -24,10 +29,14 @@ export function initVariantTriage(data: U5AtlasData, onZoom: (c: string) => void
     ladderSel.value = defaultLadder;
   }
 
+  let currentLadderClade = defaultLadder;
+  let currentChain: LookupClade[] = [];
+
   function renderLadder(cladeName: string) {
     if (!ladderEl) return;
     const target = byClade.get(cladeName) ?? byClade.get(defaultLadder);
     if (!target) return;
+    currentLadderClade = target.clade;
     if (ladderSel && ladderSel.value !== target.clade) ladderSel.value = target.clade;
     document.querySelectorAll<HTMLButtonElement>('.ladder-chip[data-lclade]').forEach((b) => {
       b.classList.toggle('active', b.dataset.lclade === target.clade);
@@ -35,6 +44,7 @@ export function initVariantTriage(data: U5AtlasData, onZoom: (c: string) => void
     const chain = orientRootFirst(target.ancestors, target.clade)
       .map((name) => byClade.get(name))
       .filter((c): c is LookupClade => Boolean(c));
+    currentChain = chain;
 
     let codingOwn = 0;
     let warnOwn = 0;
@@ -65,6 +75,22 @@ export function initVariantTriage(data: U5AtlasData, onZoom: (c: string) => void
   ladderSel?.addEventListener('change', () => renderLadder(ladderSel.value));
   document.querySelectorAll<HTMLButtonElement>('.ladder-chip[data-lclade]').forEach((b) => {
     b.onclick = () => { if (b.dataset.lclade) renderLadder(b.dataset.lclade); };
+  });
+  document.getElementById('export-ladder-csv')?.addEventListener('click', () => {
+    const rows = currentChain.map((st, idx) => [
+      idx + 1,
+      st.clade,
+      st.global_testers,
+      st.ie_count,
+      st.formed_mean ?? '',
+      st.tmrca_mean ?? '',
+      st.own_variants.map((v) => `${v.name} (${v.region}/${v.rate_class}${v.is_back_mutation || v.name.includes('!') ? '!' : ''})`).join('; '),
+    ]);
+    downloadCsv(
+      `u5-ladder-${cladeSlug(currentLadderClade)}.csv`,
+      ['Step', 'Clade', 'Global_Testers', 'Ireland_EKA', 'Formed_Mean', 'TMRCA_Mean', 'Defining_Mutations'],
+      rows,
+    );
   });
   renderLadder(defaultLadder);
 
@@ -104,14 +130,18 @@ export function initVariantTriage(data: U5AtlasData, onZoom: (c: string) => void
     }
   }
 
-  function renderTraps() {
-    if (!trapsEl) return;
+  function getFilteredTraps() {
     const allTraps = data.variant_stats.top_recurrent_traps;
-    const filtered = allTraps.filter((t) => {
+    return allTraps.filter((t) => {
       if (trapFilter === 'coding') return t.region.toLowerCase() === 'coding' && !t.has_back_mutation;
       if (trapFilter === 'hvr') return t.has_back_mutation || t.rate_class.toLowerCase() === 'fast' || t.region.toLowerCase().startsWith('hvr');
       return true;
-    }).slice(0, 14);
+    });
+  }
+
+  function renderTraps() {
+    if (!trapsEl) return;
+    const filtered = getFilteredTraps().slice(0, 14);
     trapsEl.innerHTML = `<thead><tr><th>Mutation</th><th>Region / Rate</th><th>Clades (${filtered.length} shown)</th></tr></thead><tbody>${
       filtered.length
         ? filtered.map((t) => `<tr>
@@ -125,6 +155,21 @@ export function initVariantTriage(data: U5AtlasData, onZoom: (c: string) => void
       b.onclick = () => onZoom(b.dataset.tz!);
     });
   }
+  document.getElementById('export-traps-csv')?.addEventListener('click', () => {
+    const rows = getFilteredTraps().map((t) => [
+      t.variant,
+      t.region,
+      t.rate_class,
+      t.has_back_mutation ? 'yes' : 'no',
+      t.clade_count,
+      t.clades.join('; '),
+    ]);
+    downloadCsv(
+      `u5-recurrent-traps-${trapFilter}.csv`,
+      ['Variant', 'Region', 'Rate_Class', 'Back_Mutation', 'Clade_Count', 'Clades'],
+      rows,
+    );
+  });
   renderTraps();
 
   function runLookup(raw: string) {
@@ -138,9 +183,10 @@ export function initVariantTriage(data: U5AtlasData, onZoom: (c: string) => void
     out.innerHTML = hits.slice(0, 14).map((h) => {
       const isBack = Boolean(h.v.is_back_mutation || h.v.name.includes('!'));
       const isFast = h.v.rate_class.toLowerCase() === 'fast' || h.v.region.toLowerCase().startsWith('hvr');
-      return `<div class="var-hit-row"><div><code style="font-weight:700;">${escapeHtml(h.v.name)}</code> &rarr; <button type="button" class="clade-link-btn" data-vz="${escapeHtml(h.clade)}">${escapeHtml(h.clade)}</button> <span class="muted" style="font-size:0.76rem;">(${h.gt.toLocaleString()} global)</span></div><div style="display:flex;gap:0.35rem;flex-wrap:wrap;"><span class="badge-neutral">${escapeHtml(h.v.region)}</span><span class="${isBack || isFast ? 'badge-warn' : 'badge-neutral'}">${isBack ? '⚠ Back-mutation trap!' : isFast ? '⚠ Fast / recurrent!' : `✓ ${escapeHtml(h.v.rate_class)}`}</span></div></div>`;
+      return `<div class="var-hit-row"><div><code style="font-weight:700;">${escapeHtml(h.v.name)}</code> &rarr; <button type="button" class="clade-link-btn" data-vz="${escapeHtml(h.clade)}">${escapeHtml(h.clade)}</button> <span class="muted" style="font-size:0.76rem;">(${h.gt.toLocaleString()} global)</span></div><div class="var-hit-actions"><span class="badge-neutral">${escapeHtml(h.v.region)}</span><span class="${isBack || isFast ? 'badge-warn' : 'badge-neutral'}">${isBack ? '⚠ Back-mutation trap!' : isFast ? '⚠ Fast / recurrent!' : `✓ ${escapeHtml(h.v.rate_class)}`}</span><a class="btn-secondary" href="./clade/${encodeURIComponent(cladeSlug(h.clade))}/" style="padding:0.18rem 0.5rem;font-size:0.74rem;text-decoration:none;">Clade page</a>${onCompare ? `<button type="button" class="btn-secondary" data-vcmp="${escapeHtml(h.clade)}" style="padding:0.18rem 0.5rem;font-size:0.74rem;">Compare MRCA</button>` : ''}</div></div>`;
     }).join('');
     out.querySelectorAll<HTMLButtonElement>('[data-vz]').forEach((b) => { b.onclick = () => onZoom(b.dataset.vz!); });
+    out.querySelectorAll<HTMLButtonElement>('[data-vcmp]').forEach((b) => { b.onclick = () => onCompare?.(b.dataset.vcmp!); });
   }
 
   input?.addEventListener('input', () => runLookup(input.value));

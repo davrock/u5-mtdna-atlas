@@ -10,6 +10,7 @@ export function initGeoExplorer(
   hideTip: () => void,
   onZoom: (c: string) => void,
   onCompare?: (c: string) => void,
+  onOpenAncient?: (c: string) => void,
 ) {
   const hmWrap = document.getElementById('u5-heatmap-wrap');
   const barEl = document.getElementById('geo-bar-chart');
@@ -192,20 +193,29 @@ export function initGeoExplorer(
       ? `Top homeland: <strong>${escapeHtml(top1.country)}</strong> (${(top1.prevalence_pct ?? 0).toFixed(2)}% adjusted share${top1.ci95_low !== null && top1.ci95_high !== null ? `, 95% CI ${top1.ci95_low.toFixed(2)}–${top1.ci95_high.toFixed(2)}%` : ''}) · <strong>${node.global_testers.toLocaleString()}</strong> global testers${topLiving ? ` · Largest 1.0&times; pool: <strong>${escapeHtml(topLiving.country)}</strong> (~${Math.round(topLiving.est_living_carriers! / 1000).toLocaleString()}k)` : ''}.`
       : `${node.global_testers.toLocaleString()} global testers · TMRCA ${fmtYear(node.tmrca_mean)}.`;
 
+    const u5IeBase = data.meta.u5_ie_testers / Math.max(1, data.meta.u5_global_testers);
+    const ieEnrichment = u5IeBase > 0 ? (node.ie_count / Math.max(1, node.global_testers)) / u5IeBase : 0;
+    const ieBadge = `<span class="${ieEnrichment >= 1.5 ? 'badge-accent' : 'badge-neutral'}" id="spot-ie-enrichment" title="Ireland-EKA rate vs. overall U5 Ireland baseline (${data.meta.u5_ie_testers.toLocaleString()} / ${data.meta.u5_global_testers.toLocaleString()})">IE Enrichment: ${ieEnrichment.toFixed(2)}&times; (${node.ie_count.toLocaleString()} / ${data.meta.u5_ie_testers.toLocaleString()} U5 IE)</span>`;
+
     spotEl.innerHTML = `
       <div class="card-head-row" style="gap:0.75rem;flex-wrap:wrap;">
         <div>
-          <h3 style="margin:0;">Regional Homeland Spotlight: <code>${escapeHtml(node.clade)}</code></h3>
+          <div style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap;">
+            <h3 style="margin:0;">Regional Homeland Spotlight: <code>${escapeHtml(node.clade)}</code></h3>
+            ${ieBadge}
+          </div>
           <p class="small-note" style="margin:0.2rem 0 0;">${summary}</p>
         </div>
         <div style="display:flex;gap:0.4rem;flex-wrap:wrap;">
           <a class="btn-secondary" href="./clade/${encodeURIComponent(cladeSlug(node.clade))}/" style="padding:0.32rem 0.65rem;font-size:0.78rem;">${escapeHtml(node.clade)} Page</a>
           <button type="button" class="btn-primary" id="spot-zoom" style="padding:0.35rem 0.72rem;font-size:0.78rem;">Zoom in Tree</button>
+          ${onOpenAncient ? `<button type="button" class="btn-secondary" id="spot-ancient" style="padding:0.32rem 0.65rem;font-size:0.78rem;">Ancient Burials</button>` : ''}
           ${onCompare ? `<button type="button" class="btn-secondary" id="spot-compare" style="padding:0.32rem 0.65rem;font-size:0.78rem;">Compare MRCA</button>` : ''}
         </div>
       </div>
       <div class="spotlight-ladder">${cardsHtml}</div>`;
     spotEl.querySelector('#spot-zoom')?.addEventListener('click', () => onZoom(node.clade));
+    spotEl.querySelector('#spot-ancient')?.addEventListener('click', () => onOpenAncient?.(node.clade));
     spotEl.querySelector('#spot-compare')?.addEventListener('click', () => onCompare?.(node.clade));
   }
 
@@ -216,6 +226,7 @@ export function initGeoExplorer(
   document.getElementById('export-geo-csv')?.addEventListener('click', () => {
     downloadCsv('u5-24nation-heatmap.csv', ['Clade', 'Country', 'Count', 'Denominator', 'Prevalence_Pct', 'CI95_Low', 'CI95_High', 'Est_Living_1x'], data.heatmap.cells.map((c) => [c.clade, c.country, c.count, c.denominator ?? '', c.prevalence_pct, c.ci95_low ?? '', c.ci95_high ?? '', c.est_living_carriers ?? '']));
   });
+  document.getElementById('export-geo-svg')?.addEventListener('click', () => { void exportSvgWithCitation(barSvg, 'u5-country-share', 'svg', `U5 Global Homelands · ${data.meta.tree_name}`); });
   document.getElementById('export-geo-png')?.addEventListener('click', () => { void exportSvgWithCitation(barSvg, 'u5-country-share', 'png', `U5 Global Homelands · ${data.meta.tree_name}`); });
   document.getElementById('export-geo-json')?.addEventListener('click', () => { downloadJson('u5-heatmap.json', { atlas: 'u5-mtdna-atlas', source: data.meta.tree_name }, data.heatmap); });
 

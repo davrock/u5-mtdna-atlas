@@ -1,7 +1,7 @@
 import * as d3 from 'd3';
 import type { U5AtlasData } from '../types';
 import { MTDNA_CLIMATE_HORIZONS } from '../utils/editorialAtlas';
-import { downloadCsv, exportSvgWithCitation } from '../utils/researchExport';
+import { downloadCsv, downloadJson, exportSvgWithCitation } from '../utils/researchExport';
 
 export type TipFn = (evt: MouseEvent, html: string) => void;
 export function escapeHtml(s: string): string {
@@ -15,20 +15,26 @@ export function fmtYear(y: number | null | undefined): string {
 }
 
 interface U5Act {
-  num: string; title: string; range: string; start: number; end: number; accent: string; headline: string; narrative: string;
+  num: string; title: string; range: string; start: number; end: number; accent: string; focusClade: string; headline: string; narrative: string;
 }
 
 const U5_ACTS: U5Act[] = [
-  { num: 'Act I', title: 'Paleolithic Origin', range: '24k–18k BCE', start: -24000, end: -18000, accent: '#7c3aed', headline: 'Early U5a & U5b diverge during Ice Age Eurasia', narrative: 'After splitting from U (~41,700 BCE), <strong>U5a</strong> and <strong>U5b</strong> establish the maternal backbone of Upper Paleolithic European hunter-gatherers across steppe and tundra fringes.' },
-  { num: 'Act II', title: 'LGM Refugia & Bichon', range: '18k–10k BCE', start: -18000, end: -10000, accent: '#2563eb', headline: 'Glacial retreats shelter U5b1, U5b2, and U5a1', narrative: 'As the Last Glacial Maximum ended, U5b1h (<strong>Grotte du Bichon</strong>) and Magdalenian U5b2 lines expanded northward out of southwestern European refugia.' },
-  { num: 'Act III', title: 'Mesolithic Golden Age', range: '10k–4500 BCE', start: -10000, end: -4500, accent: '#0f766e', headline: 'Cheddar Man, Loschbour, Killuragh & La Braña', narrative: 'Western Hunter-Gatherers carried U5 at ~80%+ frequency: <strong>Cheddar Man</strong> (U5b1), <strong>Loschbour</strong> (U5a1a), <strong>La Braña</strong> (U5b2c1), and Ireland’s <strong>Killuragh Cave KGH6</strong> (U5b2a).' },
-  { num: 'Act IV', title: 'Neolithic Survival', range: '4500–2000 BCE', start: -4500, end: -2000, accent: '#d97706', headline: 'U5 persists beside Anatolian farmers & megaliths', narrative: 'Even as incoming Neolithic farmers brought H, K, J, and T, local hunter-gatherer women integrated into farming societies — visible at Ireland’s <strong>Poulnabrone</strong> (U5b1c) and <strong>Primrose Grange</strong> (U5b2c4).' },
-  { num: 'Act V', title: 'Historical Subclades', range: '2000 BCE–1600 CE', start: -2000, end: 1600, accent: '#db2777', headline: 'Regional Iron Age, Migration & Medieval subclades', narrative: 'Deep Mesolithic trunks continued branching into fine-scale regional subclades across Nordic, Baltic, Central European, Atlantic, and Mediterranean populations — while full-sequence mtDNA testing reveals distinct local expansions across both <strong>U5a</strong> and <strong>U5b</strong>.' },
+  { num: 'Act I', title: 'Paleolithic Origin', range: '24k–18k BCE', start: -24000, end: -18000, accent: '#7c3aed', focusClade: 'U5', headline: 'Early U5a & U5b diverge during Ice Age Eurasia', narrative: 'After splitting from U (~41,700 BCE), <strong>U5a</strong> and <strong>U5b</strong> establish the maternal backbone of Upper Paleolithic European hunter-gatherers across steppe and tundra fringes.' },
+  { num: 'Act II', title: 'LGM Refugia & Bichon', range: '18k–10k BCE', start: -18000, end: -10000, accent: '#2563eb', focusClade: 'U5b1', headline: 'Glacial retreats shelter U5b1, U5b2, and U5a1', narrative: 'As the Last Glacial Maximum ended, U5b1h (<strong>Grotte du Bichon</strong>) and Magdalenian U5b2 lines expanded northward out of southwestern European refugia.' },
+  { num: 'Act III', title: 'Mesolithic Golden Age', range: '10k–4500 BCE', start: -10000, end: -4500, accent: '#0f766e', focusClade: 'U5a1a', headline: 'Cheddar Man, Loschbour, Killuragh & La Braña', narrative: 'Western Hunter-Gatherers carried U5 at ~80%+ frequency: <strong>Cheddar Man</strong> (U5b1), <strong>Loschbour</strong> (U5a1a), <strong>La Braña</strong> (U5b2c1), and Ireland’s <strong>Killuragh Cave KGH6</strong> (U5b2a).' },
+  { num: 'Act IV', title: 'Neolithic Survival', range: '4500–2000 BCE', start: -4500, end: -2000, accent: '#d97706', focusClade: 'U5b1c', headline: 'U5 persists beside Anatolian farmers & megaliths', narrative: 'Even as incoming Neolithic farmers brought H, K, J, and T, local hunter-gatherer women integrated into farming societies — visible at Ireland’s <strong>Poulnabrone</strong> (U5b1c) and <strong>Primrose Grange</strong> (U5b2c4).' },
+  { num: 'Act V', title: 'Historical Subclades', range: '2000 BCE–1600 CE', start: -2000, end: 1600, accent: '#db2777', focusClade: 'U5a1', headline: 'Regional Iron Age, Migration & Medieval subclades', narrative: 'Deep Mesolithic trunks continued branching into fine-scale regional subclades across Nordic, Baltic, Central European, Atlantic, and Mediterranean populations — while full-sequence mtDNA testing reveals distinct local expansions across both <strong>U5a</strong> and <strong>U5b</strong>.' },
 ];
 
 const SERIES_KEYS = ['U5a1', 'U5a2', 'U5b1', 'U5b2', 'U5b3'];
 
-export function initLttModule(data: U5AtlasData, showTip: TipFn, hideTip: () => void, onZoom: (c: string) => void) {
+export function initLttModule(
+  data: U5AtlasData,
+  showTip: TipFn,
+  hideTip: () => void,
+  onZoom: (c: string) => void,
+  onOpenEraAncient?: (start: number, end: number) => void,
+) {
   const chartEl = document.getElementById('ltt-chart');
   const cumEl = document.getElementById('ltt-cum-chart');
   const insightsEl = document.getElementById('ltt-insights');
@@ -70,7 +76,17 @@ export function initLttModule(data: U5AtlasData, showTip: TipFn, hideTip: () => 
     });
     if (activeAct !== null) {
       const a = U5_ACTS[activeAct];
-      spotEl.innerHTML = `<div class="act-spotlight-card" style="border-left:4px solid ${a.accent};"><strong>${a.num} · ${a.title} (${a.range})</strong><div class="act-spot-headline">${a.headline}</div><p>${a.narrative}</p></div>`;
+      spotEl.innerHTML = `<div class="act-spotlight-card" style="border-left:4px solid ${a.accent};">
+        <strong>${a.num} · ${a.title} (${a.range})</strong>
+        <div class="act-spot-headline">${a.headline}</div>
+        <p>${a.narrative}</p>
+        <div class="act-spot-actions">
+          <button type="button" class="btn-secondary" id="act-jump-tree">Explore ${escapeHtml(a.focusClade)} in Tree</button>
+          ${onOpenEraAncient ? `<button type="button" class="btn-secondary" id="act-jump-ancient">View Era in Ancient Map</button>` : ''}
+        </div>
+      </div>`;
+      spotEl.querySelector('#act-jump-tree')?.addEventListener('click', () => onZoom(a.focusClade));
+      spotEl.querySelector('#act-jump-ancient')?.addEventListener('click', () => onOpenEraAncient?.(a.start, a.end));
       spotEl.hidden = false; if (clearBtn) clearBtn.hidden = false;
     } else {
       spotEl.innerHTML = ''; spotEl.hidden = true; if (clearBtn) clearBtn.hidden = true;
@@ -212,12 +228,16 @@ export function initLttModule(data: U5AtlasData, showTip: TipFn, hideTip: () => 
   document.querySelectorAll<HTMLButtonElement>('#ltt-metric-toggle .seg-btn').forEach((b) => { b.onclick = () => { metric = (b.dataset.metric as 'share' | 'splits') || 'share'; document.querySelectorAll('#ltt-metric-toggle .seg-btn').forEach((x) => x.classList.toggle('active', x === b)); redraw(); }; });
   document.querySelectorAll<HTMLButtonElement>('#ltt-smooth-toggle .seg-btn').forEach((b) => { b.onclick = () => { smooth = (b.dataset.smooth as 'ci' | 'light' | 'raw') || 'ci'; document.querySelectorAll('#ltt-smooth-toggle .seg-btn').forEach((x) => x.classList.toggle('active', x === b)); redraw(); }; });
   climateChk?.addEventListener('change', () => { showClimate = Boolean(climateChk.checked); redraw(); });
+  document.getElementById('export-ltt-svg')?.addEventListener('click', () => { void exportSvgWithCitation(mainSvg, 'u5-mtdna-waves', 'svg', `U5 Diversification Waves · ${data.meta.tree_name}`); });
   document.getElementById('export-ltt-png')?.addEventListener('click', () => { void exportSvgWithCitation(mainSvg, 'u5-mtdna-waves', 'png', `U5 Diversification Waves · ${data.meta.tree_name}`); });
   document.getElementById('export-ltt-csv')?.addEventListener('click', () => {
     const outRows = data.ltt.centuries.flatMap((yr, i) =>
       keys.map((k) => [yr, k, data.ltt.series[k].clade_count, data.ltt.series[k].raw[i] ?? 0, data.ltt.series[k].light[i] ?? 0, data.ltt.series[k].ci[i] ?? 0]),
     );
     downloadCsv('u5-mtdna-ltt-series.csv', ['Year', 'Series', 'Clade_Count', 'Raw', 'Light_Smoothed', 'CI68_Smoothed'], outRows);
+  });
+  document.getElementById('export-ltt-json')?.addEventListener('click', () => {
+    downloadJson('u5-mtdna-ltt-series.json', { atlas: 'u5-mtdna-atlas', source: data.meta.tree_name }, { centuries: data.ltt.centuries, series: data.ltt.series });
   });
 
   renderPills(); renderActs(); redraw();

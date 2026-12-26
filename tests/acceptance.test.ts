@@ -11,6 +11,9 @@ import {
   MAX_VIA,
   normalizeVariantToken,
   parseUrlState,
+  summarizeAncientSites,
+  summarizeDualLineagePairs,
+  type AncientSiteRecord,
   type UniversalSearchVariant,
 } from '../src/utils/lineage.ts';
 import { resolveMtdnaAlias } from '../src/utils/editorialAtlas.ts';
@@ -19,6 +22,10 @@ interface U5AtlasJson {
   meta: {
     u5_global_testers: number;
     clades_mapped: number;
+  };
+  ancient: {
+    geocoded: AncientSiteRecord[];
+    pending_coords: AncientSiteRecord[];
   };
   heatmap: {
     cells: {
@@ -284,4 +291,121 @@ test('Tier 3 dataset upholds EU GDPR zero-PII and 1.0x full-population living ca
     }
   }
   assert.ok(checkedRows >= 500, `expected >= 500 1.0x carrier rows, checked ${checkedRows}`);
+});
+
+test('summarizeAncientSites and summarizeDualLineagePairs split U5a1/U5a2/U5b1/U5b2/U5b3 on real Tier 3 burials', async () => {
+  const allBurials = [...atlasData.ancient.geocoded, ...atlasData.ancient.pending_coords];
+  const sites = summarizeAncientSites(allBurials, { minSamples: 2, limit: 60 });
+  assert.ok(sites.length >= 15, `expected >= 15 Tier 3 multi-burial sites, got ${sites.length}`);
+  assert.ok(sites[0].clades.length >= 2, 'top Tier 3 site should be multi-clade');
+  assert.ok(
+    sites.every((s) => s.site && !/^(unknown|n\/a|na|n\.s\.|site n\.s\.|none|—|-|\?|unspecified)$/i.test(s.site)),
+    'placeholder sites must be excluded',
+  );
+
+  const pairs = summarizeDualLineagePairs(allBurials, 12);
+  assert.ok(pairs.length >= 6, `expected >= 6 Tier 3 dual-lineage pairs, got ${pairs.length}`);
+  const mtBranches = new Set(pairs.map((p) => p.mtdna));
+  const splitBranches = ['U5a1', 'U5a2', 'U5b1', 'U5b2', 'U5b3'].filter((b) => mtBranches.has(b));
+  assert.ok(
+    splitBranches.length >= 3,
+    `expected >= 3 split U5 branches in dual-lineage pairs, got [${[...mtBranches].join(', ')}]`,
+  );
+  assert.equal(mtBranches.has('U5'), false, 'Tier 3 pairs should split U5 branches rather than collapsing to U5');
+
+  const res = await esbuild({
+    entryPoints: ['src/utils/ancientInsights.ts'],
+    bundle: true,
+    write: false,
+    format: 'esm',
+    platform: 'node',
+  });
+  const mod = (await import(
+    `data:text/javascript;base64,${Buffer.from(res.outputFiles[0].text).toString('base64')}`
+  )) as Record<string, unknown>;
+  assert.equal(typeof mod.mountAncientInsights, 'function');
+});
+
+function extractBracedBody(src: string, anchorPattern: RegExp): string {
+  const m = anchorPattern.exec(src);
+  assert.ok(m, `Missing anchor ${anchorPattern}`);
+  const braceStart = src.indexOf('{', m.index + m[0].length - 1);
+  assert.ok(braceStart >= 0, `Missing opening brace for ${anchorPattern}`);
+  let depth = 0;
+  for (let i = braceStart; i < src.length; i++) {
+    const ch = src[i];
+    if (ch === '{') depth++;
+    else if (ch === '}') {
+      depth--;
+      if (depth === 0) return src.slice(braceStart, i + 1);
+    }
+  }
+  assert.fail(`Unclosed block for ${anchorPattern}`);
+}
+
+test('ancientMap.ts clears stale cross-filters across onFilterSite, filterByClade, filterByEra, and filterByDualLineage', async () => {
+  const mapRes = await esbuild({
+    entryPoints: ['src/charts/ancientMap.ts'],
+    bundle: true,
+    write: false,
+    format: 'esm',
+    platform: 'browser',
+  });
+  assert.ok(mapRes.outputFiles[0].text.length > 0);
+
+  const src = readFileSync('src/charts/ancientMap.ts', 'utf8');
+  const resetMatch = /function\s+((?:reset|clear)\w*Filters?)\s*\(/.exec(src);
+  const resetFnName = resetMatch?.[1] ?? null;
+  if (resetFnName) {
+    const resetBody = extractBracedBody(src, new RegExp(`function\\s+${resetFnName}\\s*\\(`));
+    assert.match(resetBody, /activeCladeFilter\s*=\s*null/);
+    assert.match(resetBody, /activeDualFilter\s*=\s*null/);
+    assert.match(resetBody, /activeEraMin\s*=\s*null/);
+    assert.match(resetBody, /group\s*=\s*'ALL'/);
+    assert.match(resetBody, /culture\s*=\s*null/);
+    assert.match(resetBody, /qText\s*=\s*''/);
+  }
+
+  const checkClears = (body: string, label: string, requiredInline: RegExp[]) => {
+    if (resetFnName && new RegExp(`\\b${resetFnName}\\s*\\(`).test(body)) return;
+    for (const pat of requiredInline) {
+      assert.match(body, pat, `${label} must clear ${pat}`);
+    }
+  };
+
+  const onFilterSiteBody = extractBracedBody(src, /onFilterSite\s*:\s*\([^)]*\)\s*=>\s*\{/);
+  checkClears(onFilterSiteBody, 'onFilterSite', [
+    /activeEraMin\s*=\s*null/,
+    /activeCladeFilter\s*=\s*null/,
+    /activeDualFilter\s*=\s*null/,
+    /group\s*=\s*'ALL'/,
+    /culture\s*=\s*null/,
+  ]);
+
+  const filterByCladeBody = extractBracedBody(src, /function\s+filterByClade\s*\([^)]*\)(?::\s*void)?\s*\{/);
+  checkClears(filterByCladeBody, 'filterByClade', [
+    /activeEraMin\s*=\s*null/,
+    /activeDualFilter\s*=\s*null/,
+    /group\s*=\s*'ALL'/,
+    /culture\s*=\s*null/,
+    /qText\s*=\s*''/,
+  ]);
+
+  const filterByEraBody = extractBracedBody(src, /function\s+filterByEra\s*\([^)]*\)(?::\s*void)?\s*\{/);
+  checkClears(filterByEraBody, 'filterByEra', [
+    /activeCladeFilter\s*=\s*null/,
+    /activeDualFilter\s*=\s*null/,
+    /group\s*=\s*'ALL'/,
+    /culture\s*=\s*null/,
+    /qText\s*=\s*''/,
+  ]);
+
+  const filterByDualBody = extractBracedBody(src, /function\s+filterByDualLineage\s*\([^)]*\)(?::\s*void)?\s*\{/);
+  checkClears(filterByDualBody, 'filterByDualLineage', [
+    /activeEraMin\s*=\s*null/,
+    /activeCladeFilter\s*=\s*null/,
+    /group\s*=\s*'ALL'/,
+    /culture\s*=\s*null/,
+    /qText\s*=\s*''/,
+  ]);
 });

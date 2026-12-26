@@ -13,7 +13,7 @@ import threading
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DIST = os.path.join(ROOT, "dist")
 POSTER_DIR = os.path.join(ROOT, "poster")
-QA_DIR = "/tmp/u5-mtdna-verify"
+QA_DIR = os.environ.get("VERIFY_DIR") or os.path.join(tempfile.gettempdir(), "u5-mtdna-verify")
 os.makedirs(POSTER_DIR, exist_ok=True)
 os.makedirs(QA_DIR, exist_ok=True)
 
@@ -52,12 +52,13 @@ def main():
 const { spawn } = require('child_process');
 const http = require('http');
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 
 const CHROME = process.env.CHROME_BIN;
 const PORT = process.env.SITE_PORT;
 const CDP = Number(process.env.CDP_PORT);
-const QA = process.env.QA_DIR;
+const QA = process.env.QA_DIR || process.env.VERIFY_DIR || path.join(os.tmpdir(), 'u5-mtdna-verify');
 const PD = process.env.POSTER_DIR;
 const PUB = process.env.PUBLIC_DIR;
 const BASE = `http://127.0.0.1:${PORT}`;
@@ -68,10 +69,22 @@ const getJ = (u) => new Promise((res, rej) =>
 
 async function client(wsUrl) {
   const ws = new WebSocket(wsUrl);
-  await new Promise((r, j) => { ws.onopen = r; ws.onerror = j; });
   let id = 0;
+  let closed = false;
   const p = new Map();
   const listeners = [];
+  const rejectAll = (err) => {
+    closed = true;
+    for (const [, entry] of p) entry.j(err);
+    p.clear();
+  };
+  await new Promise((r, j) => {
+    ws.onopen = r;
+    ws.onerror = () => j(new Error('CDP WebSocket connection error'));
+    ws.onclose = () => j(new Error('CDP WebSocket closed before open'));
+  });
+  ws.onclose = () => rejectAll(new Error('CDP WebSocket closed unexpectedly'));
+  ws.onerror = () => rejectAll(new Error('CDP WebSocket error'));
   ws.onmessage = (m) => {
     const x = JSON.parse(m.data);
     if (x.id && p.has(x.id)) {
@@ -83,6 +96,10 @@ async function client(wsUrl) {
     }
   };
   const send = (m, pa = {}) => new Promise((r, j) => {
+    if (closed) {
+      j(new Error(`CDP WebSocket already closed when sending ${m}`));
+      return;
+    }
     const i = ++id;
     p.set(i, { r, j });
     ws.send(JSON.stringify({ id: i, method: m, params: pa }));
@@ -92,15 +109,18 @@ async function client(wsUrl) {
     await send('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: keyName, code: code || keyName, windowsVirtualKeyCode: vk });
     await send('Input.dispatchKeyEvent', { type: 'keyUp', key: keyName, code: code || keyName, windowsVirtualKeyCode: vk });
   };
-  return { ws, send, ev, key, onEvent: (fn) => listeners.push(fn) };
+  return { ws, send, ev, key, rejectAll, onEvent: (fn) => listeners.push(fn) };
 }
 
 function assert(cond, msg) {
   if (!cond) throw new Error(`ASSERTION FAILED: ${msg}`);
 }
 
+let finished = false;
+
 async function main() {
-  const prof = fs.mkdtempSync('/tmp/u5-mt-chrome-');
+  fs.mkdirSync(QA, { recursive: true });
+  const prof = fs.mkdtempSync(path.join(os.tmpdir(), 'u5-mt-chrome-'));
   const proc = spawn(
     CHROME,
     [
@@ -110,12 +130,31 @@ async function main() {
     ],
     { stdio: 'ignore' },
   );
-  try {
-    for (let i = 0; i < 40; i++) {
-      try { await getJ(`http://127.0.0.1:${CDP}/json/version`); break; } catch { await sleep(200); }
+  let activeClient = null;
+  let earlyExitErr = null;
+  proc.on('exit', (code, signal) => {
+    if (!finished) {
+      earlyExitErr = new Error(`Chrome exited unexpectedly (code=${code}, signal=${signal})`);
+      activeClient?.rejectAll(earlyExitErr);
     }
+  });
+  proc.on('error', (err) => {
+    if (!finished) {
+      earlyExitErr = err;
+      activeClient?.rejectAll(err);
+    }
+  });
+  try {
+    let cdpReady = false;
+    for (let i = 0; i < 40; i++) {
+      if (earlyExitErr) throw earlyExitErr;
+      try { await getJ(`http://127.0.0.1:${CDP}/json/version`); cdpReady = true; break; } catch { await sleep(200); }
+    }
+    if (!cdpReady) throw earlyExitErr || new Error(`Chrome CDP did not become ready on port ${CDP}`);
     const page = (await getJ(`http://127.0.0.1:${CDP}/json/list`)).find((t) => t.type === 'page');
+    if (!page || !page.webSocketDebuggerUrl) throw new Error('No Chrome page target found on CDP');
     const c = await client(page.webSocketDebuggerUrl);
+    activeClient = c;
     await c.send('Page.enable');
     await c.send('Runtime.enable');
     await c.send('Log.enable');
@@ -220,11 +259,26 @@ async function main() {
     const bodyBrand = await c.ev(`document.title + ' ' + document.body.innerText`);
     assert(!bodyBrand.includes('U5 & U5b1d1a5'), 'Old personal title still present!');
 
-    // Tab 1 LTT: splits raw backdrop bars
+    // Tab 1 LTT: splits raw backdrop bars, SVG/JSON exports, and 5-Act Ancient Map jump
+    assert(await c.ev(`!!document.getElementById('export-ltt-svg') && !!document.getElementById('export-ltt-json')`), 'LTT SVG/JSON export buttons missing');
     await c.ev(`document.querySelector('#ltt-metric-toggle [data-metric="splits"]').click()`);
     await sleep(250);
     assert(await c.ev(`document.querySelectorAll('#ltt-chart rect.raw-backdrop').length > 10`), 'LTT splits raw-backdrop bars missing');
     await c.ev(`document.querySelector('#ltt-metric-toggle [data-metric="share"]').click()`);
+    await sleep(200);
+    await c.ev(`document.querySelector('#story-act-strip [data-act="2"]').click()`);
+    await sleep(200);
+    assert(await c.ev(`!!document.getElementById('act-jump-tree') && !!document.getElementById('act-jump-ancient')`), '5-Act spotlight quick jump buttons missing');
+    await c.ev(`document.getElementById('act-jump-ancient').click()`);
+    for (let i = 0; i < 40; i++) {
+      if (await c.ev('document.body.dataset.ancientReady === "true"')) break;
+      await sleep(200);
+    }
+    await sleep(250);
+    assert(await c.ev(`document.getElementById('tab-ancient')?.getAttribute('aria-selected') === 'true' && !document.getElementById('anc-active-filter-badge')?.hidden`), '5-Act View Era in Ancient Map failed');
+    await c.ev(`document.getElementById('anc-filter-reset')?.click()`);
+    await sleep(150);
+    await c.ev(`document.getElementById('tab-ltt').click()`);
     await sleep(200);
 
     // Tab 2 Phylo Tree
@@ -235,7 +289,7 @@ async function main() {
     await sleep(250);
     fs.writeFileSync(path.join(QA, '02-tree.png'), Buffer.from((await c.send('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
 
-    // Tab 3 Ancient Map: deep-links, co-burial chip, modern hotspots
+    // Tab 3 Ancient Map: deep-links, co-burial chip, full-width #anc-sites-explorer, .anc-dual-chip, focusSample reset
     await c.ev(`document.getElementById('tab-ancient').click()`);
     for (let i = 0; i < 40; i++) {
       if (await c.ev('document.body.dataset.ancientReady === "true"')) break;
@@ -249,22 +303,62 @@ async function main() {
       hasTreeBtn: !!document.querySelector('#anc-detail [data-anc-action="tree"]'),
       hasCmpBtn: !!document.querySelector('#anc-detail [data-anc-action="compare"]'),
       cobCount: document.querySelectorAll('#anc-detail .anc-coburial-chip').length,
+      hasExplorer: !!document.getElementById('anc-sites-explorer'),
+      explorerOutsideMapLayout: !document.querySelector('.map-layout #anc-sites-explorer'),
+      dualChipCount: document.querySelectorAll('#anc-sites-explorer .anc-dual-chip').length,
+      siteCardCount: document.querySelectorAll('#anc-sites-explorer .anc-site-card').length,
+      hasSiteTools: !!document.getElementById('anc-site-filter') && !!document.getElementById('anc-site-multi-toggle') && !!document.getElementById('anc-site-export-csv'),
     })`);
     assert(ancChk.hasDeepLinks && ancChk.hasCopyBtn && ancChk.hasCardBtn && ancChk.hasTreeBtn && ancChk.hasCmpBtn, `Ancient detail deep-links missing: ${JSON.stringify(ancChk)}`);
-    if (ancChk.cobCount > 0) {
-      const before = await c.ev(`document.querySelector('#anc-detail h3')?.textContent || ''`);
-      await c.ev(`document.querySelector('#anc-detail .anc-coburial-chip')?.click()`);
-      await sleep(250);
-      const after = await c.ev(`document.querySelector('#anc-detail h3')?.textContent || ''`);
-      assert(after !== before, 'Co-burial chip click did not update #anc-detail');
-    }
+    assert(ancChk.hasExplorer && ancChk.explorerOutsideMapLayout && ancChk.dualChipCount >= 4 && ancChk.siteCardCount >= 4 && ancChk.hasSiteTools, `Ancient sites explorer / dual-lineage checks failed: ${JSON.stringify(ancChk)}`);
+
+    // Dual-lineage chip toggle & reset
+    await c.ev(`document.querySelector('#anc-sites-explorer .anc-dual-chip')?.click()`);
+    await sleep(200);
+    assert(await c.ev(`document.querySelector('#anc-sites-explorer .anc-dual-chip')?.getAttribute('aria-pressed') === 'true' && !document.getElementById('anc-active-filter-badge')?.hidden`), 'Dual-lineage chip filter failed');
+    await c.ev(`document.getElementById('anc-filter-reset')?.click()`);
+    await sleep(200);
+    assert(await c.ev(`document.querySelector('#anc-sites-explorer .anc-dual-chip')?.getAttribute('aria-pressed') === 'false'`), 'Dual-lineage reset failed');
+
+    assert(ancChk.cobCount > 0, 'Expected at least 1 co-burial chip on initial #anc-detail');
+    // First pin a sample via co-burial chip so #anc-detail remains pinned even when rows.length === 0
+    const beforePin = await c.ev(`document.querySelector('#anc-detail h3')?.textContent || ''`);
+    await c.ev(`(() => { const ch = document.querySelector('#anc-detail .anc-coburial-chip'); if (!ch) throw new Error('Initial co-burial chip missing'); ch.click(); })()`);
+    await sleep(200);
+    const afterPin = await c.ev(`document.querySelector('#anc-detail h3')?.textContent || ''`);
+    assert(afterPin !== beforePin && await c.ev(`document.querySelectorAll('#anc-detail .anc-coburial-chip').length > 0`), 'Pinning co-burial chip did not update #anc-detail');
+
+    // Now apply a text & culture filter that hides all rows, verify co-burial chip remains in pinned #anc-detail, and click it
+    await c.ev(`(() => {
+      const si = document.getElementById('anc-search-input');
+      si.value = 'NonexistentFilterXYZ';
+      si.dispatchEvent(new Event('input', { bubbles: true }));
+      const cult = document.querySelector('#anc-culture-grid .culture-card');
+      if (!cult) throw new Error('Culture card missing');
+      cult.click();
+    })()`);
+    await sleep(150);
+    assert(await c.ev(`document.getElementById('anc-count-label')?.textContent?.startsWith('0 ')`), 'Expected 0 shown under NonexistentFilterXYZ');
+    await c.ev(`(() => {
+      const ch = document.querySelector('#anc-detail .anc-coburial-chip');
+      if (!ch) throw new Error('Co-burial chip disappeared from pinned #anc-detail under filter');
+      ch.click();
+    })()`);
+    await sleep(250);
+    const resetChk = await c.ev(`({
+      qVal: document.getElementById('anc-search-input')?.value || '',
+      activeCult: document.querySelectorAll('#anc-culture-grid .culture-card.active').length,
+      shown: document.getElementById('anc-count-label')?.textContent || '',
+    })`);
+    assert(resetChk.qVal === '' && resetChk.activeCult === 0 && parseInt(resetChk.shown, 10) > 0, `focusSample did not clear text/culture filters: ${JSON.stringify(resetChk)}`);
     await c.ev(`document.getElementById('anc-show-modern').click(); document.getElementById('ancient-map-chart').scrollIntoView({ block: 'center' })`);
     await sleep(450);
     fs.writeFileSync(path.join(QA, '03-ancient.png'), Buffer.from((await c.send('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
 
-    // Tab 4 Global Homelands: heatmap -> #geo-clade-select sync, CI whiskers, #geo-chart-sub, bias chart, dynamic spotlight
+    // Tab 4 Global Homelands: heatmap -> #geo-clade-select sync, CI whiskers, #geo-chart-sub, bias chart, dynamic spotlight, IE enrichment & Ancient Burials jump
     await c.ev(`document.getElementById('tab-geo').click()`);
     await sleep(400);
+    assert(await c.ev(`!!document.getElementById('export-geo-svg')`), 'Geo SVG export button missing');
     await c.ev(`document.querySelector('#u5-heatmap-wrap th[data-cl="U5a2"]').click()`);
     await sleep(200);
     assert(await c.ev(`document.getElementById('geo-clade-select').value === 'U5a2'`), 'U5a2 heatmap -> select sync failed');
@@ -278,16 +372,25 @@ async function main() {
       ciLines: document.querySelectorAll('#geo-bar-chart g.bar-row line').length,
       biasRects: document.querySelectorAll('#u5-bias-chart svg rect').length,
       spotTxt: document.getElementById('clade-regional-spotlight')?.innerText || '',
+      hasIeEnrich: !!document.getElementById('spot-ie-enrichment'),
+      hasAncientBtn: !!document.getElementById('spot-ancient'),
     })`);
-    assert(geoChk.subLen > 20 && geoChk.ciLines >= 6 && geoChk.biasRects >= 10, `Geo chart checks failed: ${JSON.stringify(geoChk)}`);
-    assert(geoChk.spotTxt.includes('U5b1b') && geoChk.spotTxt.includes('Regional Homeland Spotlight'), `Dynamic spotlight missing U5b1b: ${geoChk.spotTxt}`);
+    assert(geoChk.subLen > 20 && geoChk.ciLines >= 6 && geoChk.biasRects >= 10 && geoChk.hasIeEnrich && geoChk.hasAncientBtn, `Geo chart checks failed: ${JSON.stringify(geoChk)}`);
+    assert(geoChk.spotTxt.includes('U5b1b') && geoChk.spotTxt.includes('Regional Homeland Spotlight') && geoChk.spotTxt.includes('IE Enrichment:'), `Dynamic spotlight missing U5b1b / IE Enrichment: ${geoChk.spotTxt}`);
     await c.ev(`document.getElementById('clade-regional-spotlight').scrollIntoView({ block: 'center' })`);
     await sleep(250);
     fs.writeFileSync(path.join(QA, '04-geo.png'), Buffer.from((await c.send('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
+    await c.ev(`document.getElementById('spot-ancient').click()`);
+    await sleep(250);
+    assert(await c.ev(`document.getElementById('tab-ancient')?.getAttribute('aria-selected') === 'true' && (document.getElementById('anc-active-filter-badge')?.textContent || '').includes('U5b1b')`), 'Geo Ancient Burials jump filterByClade failed');
+    await c.ev(`document.getElementById('anc-filter-reset')?.click()`);
+    await sleep(150);
 
-    // Tab 5 Variant Triage: interactive any-clade backbone ladder + clickable trap clade buttons + filter toggle
+    // Tab 5 Variant Triage: interactive any-clade backbone ladder + CSV exports + hit row Clade page / Compare MRCA + clickable trap clade buttons + filter toggle
     await c.ev(`document.getElementById('tab-variants').click()`);
     await sleep(350);
+    assert(await c.ev(`!!document.getElementById('export-ladder-csv') && !!document.getElementById('export-traps-csv')`), 'Variant Triage CSV export buttons missing');
+    assert(await c.ev(`document.querySelectorAll('#variant-search-results .var-hit-row a[href*="./clade/"]').length > 0 && document.querySelectorAll('#variant-search-results .var-hit-row [data-vcmp]').length > 0`), 'Variant hit row Clade page / Compare MRCA links missing');
     const ladderB1b = await c.ev(`document.getElementById('ladder-summary')?.innerText || ''`);
     assert(ladderB1b.includes('U5b1b'), `Default ladder should show U5b1b: ${ladderB1b}`);
     await c.ev(`(() => { const s = document.getElementById('ladder-clade-select'); s.value = 'U5a1a'; s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
@@ -315,8 +418,10 @@ async function main() {
       hasTimeline: !!document.querySelector('.mrca-timeline'),
       stepBtns: document.querySelectorAll('.mrca-step-btn').length,
       hasCladePage: !!document.querySelector('.mrca-links a[href*="./clade/"]'),
+      hasCopyMd: !!document.getElementById('mrca-copy-md'),
+      hasPairedYCol: (document.querySelector('#mrca-output table thead')?.textContent || '').includes('Paired Y-DNA'),
     })`);
-    assert(mrcaChk.hasTimeline && mrcaChk.stepBtns > 0 && mrcaChk.hasCladePage, `MRCA compare checks failed: ${JSON.stringify(mrcaChk)}`);
+    assert(mrcaChk.hasTimeline && mrcaChk.stepBtns > 0 && mrcaChk.hasCladePage && mrcaChk.hasCopyMd && mrcaChk.hasPairedYCol, `MRCA compare checks failed: ${JSON.stringify(mrcaChk)}`);
     fs.writeFileSync(path.join(QA, '06-compare.png'), Buffer.from((await c.send('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
     await c.ev(`document.querySelector('footer').scrollIntoView({ block: 'end' })`);
     await sleep(350);
@@ -404,6 +509,7 @@ async function main() {
       assert(se.length === 0, `Static ${route} errors: ${se.join('; ')}`);
     }
 
+    finished = true;
     c.ws.close();
   } finally {
     proc.kill();
@@ -411,10 +517,17 @@ async function main() {
   }
 }
 
-main().catch((e) => {
-  console.error(e);
-  process.exit(1);
-});
+main()
+  .then(() => {
+    if (!finished) {
+      console.error('Verification harness did not reach completion flag');
+      process.exit(1);
+    }
+  })
+  .catch((e) => {
+    console.error(e);
+    process.exit(1);
+  });
 """
     env = os.environ.copy()
     env.update({
