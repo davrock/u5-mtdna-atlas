@@ -62,7 +62,10 @@
 
       <div class="container suite-hero" role="search">
         <label for="atlas-lookup-input">Look up any U5 subclade, landmark burial, or mutation</label>
-        <input type="search" id="atlas-lookup-input" placeholder="Search U5 subclades (U5b1d1a5, U5a1a), burials (Cheddar Man, Loschbour), or countries&hellip;" autocomplete="off" spellcheck="false" enterkeyhint="search" />
+        <div class="search-input-wrap">
+          <input type="search" id="atlas-lookup-input" placeholder="Search U5 subclades (U5b1d1a5, U5a1a), mutations (T742C, C12123T), burials, or countries&hellip;" autocomplete="off" spellcheck="false" enterkeyhint="search" />
+          <span class="search-kbd-hint" aria-hidden="true"><kbd>/</kbd></span>
+        </div>
         <div class="suite-tries"><span>Try</span>
           <button type="button" class="example-chip" data-try="U5b1d1a5">U5b1d1a5</button>
           <button type="button" class="example-chip" data-try="U5b1d">U5b1d</button>
@@ -172,6 +175,7 @@
               </div>
               <label class="toggle-chip"><input type="checkbox" id="ltt-show-climate" checked /><span>Paleoclimate</span></label>
               <button type="button" class="btn-secondary" id="export-ltt-png" style="padding:0.35rem 0.65rem;font-size:0.78rem;">PNG</button>
+              <button type="button" class="btn-secondary" id="export-ltt-csv" style="padding:0.35rem 0.65rem;font-size:0.78rem;">CSV</button>
               <details class="options-disclosure">
                 <summary>Smoothing</summary>
                 <div class="options-menu">
@@ -287,7 +291,7 @@
             <div class="slider-row">
               <button type="button" id="anc-play-btn" class="btn-primary">&#9654; Play Timeline</button>
               <div class="slider-wrap">
-                <input type="range" id="anc-year-slider" min="-32000" max="1600" step="500" value="1600" aria-label="Ancient U5 year cutoff" />
+                <input type="range" id="anc-year-slider" min="-32000" max="1600" step="100" value="1600" aria-label="Ancient U5 year cutoff" />
                 <div class="slider-ticks"><span>32k BCE</span><span>12k BCE (LGM)</span><span>6k BCE (Meso)</span><span>3k BCE (Neo)</span><span>0 CE</span><span>1600 CE</span></div>
               </div>
               <div class="slider-readout">
@@ -394,6 +398,18 @@
           </div>
 
           <div class="card" id="u5b1d-spotlight"></div>
+
+          <div class="card deferred-table-card">
+            <div class="card-head-row">
+              <div>
+                <h3>Major U5 Branches Summary Matrix</h3>
+                <p class="small-note" style="margin:0.15rem 0 0;">Click any row to chart that branch&rsquo;s country distribution above, or jump straight to its full dossier or MRCA comparison.</p>
+              </div>
+            </div>
+            <div class="table-scroll" tabindex="0" role="region" aria-label="Major U5 branches summary matrix">
+              <table class="data-table" id="u5-branches-table"></table>
+            </div>
+          </div>
         </div>
       </section>
 

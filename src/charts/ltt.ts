@@ -1,7 +1,7 @@
 import * as d3 from 'd3';
 import type { U5AtlasData } from '../types';
 import { MTDNA_CLIMATE_HORIZONS } from '../utils/editorialAtlas';
-import { exportSvgWithCitation } from '../utils/researchExport';
+import { downloadCsv, exportSvgWithCitation } from '../utils/researchExport';
 
 export type TipFn = (evt: MouseEvent, html: string) => void;
 export function escapeHtml(s: string): string {
@@ -117,9 +117,24 @@ export function initLttModule(data: U5AtlasData, showTip: TipFn, hideTip: () => 
 
     const stacked = d3.stack<Record<string, number>>().keys(vis)(rows);
     const area = d3.area<d3.SeriesPoint<Record<string, number>>>().x((d) => x(d.data.year)).y0((d) => y(d[0])).y1((d) => y(d[1])).curve(d3.curveMonotoneX);
-    svg.selectAll('path.w').data(stacked).join('path').attr('d', area).attr('fill', (d) => data.ltt.series[d.key].color).attr('fill-opacity', 0.8).attr('stroke', 'var(--surface)').attr('stroke-width', 0.6)
-      .on('mousemove', (ev, d) => showTip(ev, `<strong>${escapeHtml(d.key)}</strong><br/>${data.ltt.series[d.key].clade_count} dated subclades`))
-      .on('mouseleave', hideTip);
+    svg.selectAll('path.w').data(stacked).join('path').attr('d', area).attr('fill', (d) => data.ltt.series[d.key].color).attr('fill-opacity', 0.8).attr('stroke', 'var(--surface)').attr('stroke-width', 0.6);
+
+    // Interactive vertical crosshair showing exact hovered bin across all visible series
+    const crosshair = svg.append('line').attr('y1', m.top).attr('y2', H - m.bottom).attr('stroke', 'var(--ink)').attr('stroke-width', 1.2).attr('stroke-dasharray', '3 3').style('opacity', 0).style('pointer-events', 'none');
+    const bisect = d3.bisector<Record<string, number>, number>((d) => d.year).center;
+    svg.append('rect').attr('x', m.left).attr('y', m.top).attr('width', Math.max(1, W - m.left - m.right)).attr('height', Math.max(1, H - m.top - m.bottom)).attr('fill', 'transparent').style('cursor', 'crosshair')
+      .on('mousemove', (ev) => {
+        const [mx] = d3.pointer(ev);
+        const yr = x.invert(mx);
+        const idx = Math.max(0, Math.min(rows.length - 1, bisect(rows, yr)));
+        const row = rows[idx];
+        crosshair.attr('x1', x(row.year)).attr('x2', x(row.year)).style('opacity', 0.65);
+        const lines = vis
+          .map((k) => `<div style="display:flex;justify-content:space-between;gap:12px;"><span><span style="display:inline-block;width:8px;height:8px;border-radius:2px;background:${data.ltt.series[k].color};margin-right:4px;"></span>${escapeHtml(k)}</span><strong>${metric === 'share' ? `${row[k].toFixed(1)}%` : row[k].toFixed(2)}</strong></div>`)
+          .join('');
+        showTip(ev, `<div style="font-weight:700;margin-bottom:3px;">${fmtYear(row.year)}</div>${lines}`);
+      })
+      .on('mouseleave', () => { crosshair.style('opacity', 0); hideTip(); });
 
     if (activeAct !== null) {
       const a = U5_ACTS[activeAct];
@@ -178,6 +193,12 @@ export function initLttModule(data: U5AtlasData, showTip: TipFn, hideTip: () => 
   document.querySelectorAll<HTMLButtonElement>('#ltt-smooth-toggle .seg-btn').forEach((b) => { b.onclick = () => { smooth = (b.dataset.smooth as 'ci' | 'light' | 'raw') || 'ci'; document.querySelectorAll('#ltt-smooth-toggle .seg-btn').forEach((x) => x.classList.toggle('active', x === b)); redraw(); }; });
   climateChk?.addEventListener('change', () => { showClimate = Boolean(climateChk.checked); redraw(); });
   document.getElementById('export-ltt-png')?.addEventListener('click', () => { void exportSvgWithCitation(mainSvg, 'u5-mtdna-waves', 'png', `U5 Diversification Waves · ${data.meta.tree_name}`); });
+  document.getElementById('export-ltt-csv')?.addEventListener('click', () => {
+    const outRows = data.ltt.centuries.flatMap((yr, i) =>
+      keys.map((k) => [yr, k, data.ltt.series[k].clade_count, data.ltt.series[k].raw[i] ?? 0, data.ltt.series[k].light[i] ?? 0, data.ltt.series[k].ci[i] ?? 0]),
+    );
+    downloadCsv('u5-mtdna-ltt-series.csv', ['Year', 'Series', 'Clade_Count', 'Raw', 'Light_Smoothed', 'CI68_Smoothed'], outRows);
+  });
 
   renderPills(); renderActs(); redraw();
   return { redraw };

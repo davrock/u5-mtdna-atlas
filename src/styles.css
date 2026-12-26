@@ -2280,9 +2280,9 @@ body {
   --ink-muted: #52606d;
   --ink-faint: #5a6672;
   --muted: #52606d;
-  --accent: #2b4c7e;
-  --accent-hover: #203a63;
-  --accent-soft: #edf2f8;
+  --accent: #7c3aed;
+  --accent-hover: #6d28d9;
+  --accent-soft: #f5f3ff;
   --warn-bg: #fdf6e7;
   --warn-ink: #8a5308;
 }
@@ -3340,14 +3340,160 @@ html[data-theme="dusk"] .badge-warn { background: #450a0a; color: #fca5a5; borde
 
 html[data-theme="dusk"] {
   --accent: #a78bfa;
+  --accent-hover: #c4b5fd;
   --accent-soft: rgba(167, 139, 250, 0.14);
 }
 html[data-theme="dusk"] .btn-primary {
-  background: #6d28d9;
-  color: #f8fafc;
+  background: #6d28d9 !important;
+  border-color: #6d28d9 !important;
+  color: #f8fafc !important;
+}
+html[data-theme="dusk"] .btn-primary:hover {
+  background: #7c3aed !important;
+  border-color: #7c3aed !important;
+}
+html[data-theme="dusk"] .seg-btn.active {
+  background: #6d28d9 !important;
+  color: #f8fafc !important;
+}
+html[data-theme="dusk"] a {
+  color: #c4b5fd;
 }
 html[data-theme="dusk"] .ie-pill.active {
   background: #6d28d9;
   border-color: #a78bfa;
   color: #f8fafc;
+}
+html[data-theme="dusk"] .act-spotlight-card,
+html[data-theme="dusk"] .act-pill,
+html[data-theme="dusk"] .era-chip,
+html[data-theme="dusk"] .culture-card,
+html[data-theme="dusk"] .site-chip,
+html[data-theme="dusk"] .branch-mini-card {
+  background: var(--surface-alt);
+  border-color: var(--border-strong);
+  color: var(--ink);
+}
+html[data-theme="dusk"] .act-pill.active {
+  background: var(--accent-soft);
+  border-color: var(--act-accent, var(--accent));
+}
+html[data-theme="dusk"] .kpi-card {
+  border-color: var(--border);
+}
+html[data-theme="dusk"] .site-header.editorial-header .kpi-val {
+  color: var(--ink);
+}
+html[data-theme="dusk"] .site-header.editorial-header .kpi-label,
+html[data-theme="dusk"] .site-header.editorial-header .kpi-sub {
+  color: var(--ink-faint);
+}
+
+/* Tier 3 Ancient Chips, Heatmap Active Highlight, Spotlight Ladder & Variant Filter */
+.era-chip,
+.culture-card,
+.site-chip {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.1rem;
+  padding: 0.45rem 0.6rem;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+  cursor: pointer;
+  text-align: left;
+  font-size: 0.78rem;
+  transition: border-color 0.14s ease, background-color 0.14s ease;
+}
+.era-chip:hover,
+.culture-card:hover,
+.site-chip:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.era-chip.active,
+.culture-card.active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.era-chip span,
+.culture-card span,
+.site-chip span {
+  font-size: 0.7rem;
+  color: var(--ink-muted);
+}
+
+.heatmap-row-active th,
+.heatmap-row-active td {
+  box-shadow: inset 0 1px 0 var(--accent), inset 0 -1px 0 var(--accent);
+}
+.heatmap-row-active th {
+  color: var(--accent);
+}
+
+.var-filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.65rem;
+}
+
+.spotlight-ladder {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+  gap: 0.55rem;
+  margin-top: 0.75rem;
+}
+.spotlight-step {
+  padding: 0.55rem 0.7rem;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface-alt);
+  display: flex;
+  flex-direction: column;
+  gap: 0.18rem;
+  font-size: 0.8rem;
+}
+.spotlight-step.is-peak {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.spotlight-step-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.35rem;
+}
+.spotlight-step-meta {
+  font-size: 0.74rem;
+  color: var(--ink-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.branch-mini-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 0.55rem 0.7rem;
+  cursor: pointer;
+}
+.bm-name {
+  font-family: var(--font-mono);
+  font-weight: 700;
+  font-size: 0.84rem;
+  color: var(--ink);
+}
+.bm-val {
+  font-size: 1.02rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+.bm-sub {
+  font-size: 0.72rem;
+  color: var(--ink-muted);
 }

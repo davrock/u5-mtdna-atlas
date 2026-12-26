@@ -54,7 +54,7 @@ function switchTab(tab: string) {
   tipApi.hideTip();
   if (activeTab === 'ltt') lttCtrl = lttCtrl ?? initLttModule(DATA, tipApi.showTip, tipApi.hideTip, zoomClade);
   else if (activeTab === 'phylo') phyloCtrl = phyloCtrl ?? initPhyloExplorer(DATA, paths, tipApi.showTip, tipApi.hideTip, openCompare, (c) => { setSuiteClade(c, paths.get(c) ?? []); syncUrlState('phylo', c); });
-  else if (activeTab === 'geo') geoCtrl = geoCtrl ?? initGeoExplorer(DATA, tipApi.showTip, tipApi.hideTip, zoomClade);
+  else if (activeTab === 'geo') geoCtrl = geoCtrl ?? initGeoExplorer(DATA, tipApi.showTip, tipApi.hideTip, zoomClade, openCompare);
   else if (activeTab === 'ancient') void ensureMap();
   if (activeTab === 'ltt' && lttCtrl) lttCtrl.redraw();
   if (activeTab === 'phylo' && phyloCtrl) phyloCtrl.redraw();
@@ -80,7 +80,13 @@ function ensureMap(): Promise<MapCtrl> {
     mapPromise = (async () => {
       await restPromise;
       const mod = await import('./charts/ancientMap');
-      const ctrl = await mod.initAncientMapModule(DATA, tipApi.showTip, tipApi.hideTip, (code) => { if (activeTab === 'ancient') syncUrlState('ancient', null, { sample: code }); });
+      const ctrl = await mod.initAncientMapModule(
+        DATA,
+        tipApi.showTip,
+        tipApi.hideTip,
+        (code) => { if (activeTab === 'ancient') syncUrlState('ancient', null, { sample: code }); },
+        openCompare,
+      );
       mapCtrl = ctrl;
       document.body.dataset.ancientReady = 'true';
       return ctrl;
@@ -141,7 +147,14 @@ async function boot() {
   document.getElementById('glossary-toggle-btn')?.addEventListener('click', () => { const g = document.getElementById('glossary-panel'); if (g) g.hidden = !g.hidden; });
   document.getElementById('glossary-close-btn')?.addEventListener('click', () => { const g = document.getElementById('glossary-panel'); if (g) g.hidden = true; });
 
-  restPromise = fetch('./data/u5-mtdna-atlas.rest.json').then((r) => r.json()).then((rest: Pick<U5AtlasData, 'ancient'>) => { DATA.ancient = rest.ancient; restReady = true; });
+  restPromise = fetch('./data/u5-mtdna-atlas.rest.json')
+    .then((r) => r.json())
+    .then((rest: Pick<U5AtlasData, 'ancient'>) => {
+      DATA.ancient = rest.ancient;
+      restReady = true;
+      search?.refresh();
+      compareCtrl?.refresh();
+    });
 
   search = initCladeSearch({
     current: 'mtdna-u5',
@@ -197,6 +210,7 @@ async function boot() {
   switchTab(init.tab || 'ltt');
   if (init.clade) search?.openFromUrl(init.clade, init.via);
   if (init.a || init.b) compareCtrl?.setPair(init.a || 'U5b1d1a5', init.b || 'U5b1c', false);
+  if (init.sample && init.tab === 'ancient') void ensureMap().then((ctrl) => ctrl?.focusSample(init.sample!));
 
   document.body.dataset.atlasReady = 'true';
 }

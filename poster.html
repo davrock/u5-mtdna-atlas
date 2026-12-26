@@ -24,10 +24,10 @@
       .badge { font-size: 11px; font-weight: 700; background: #f5f3ff; color: #6d28d9; border: 1px solid #ddd6fe; border-radius: 999px; padding: 2px 9px; }
       .lg { display: flex; flex-wrap: wrap; gap: 10px; font-size: 11px; color: #334155; }
       .lg-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 4px; vertical-align: middle; }
-      .bar-row { display: grid; grid-template-columns: 108px 1fr 68px; gap: 8px; align-items: center; font-size: 12px; margin: 4px 0; }
+      .bar-row { display: grid; grid-template-columns: 96px 1fr 155px; gap: 8px; align-items: center; font-size: 12px; margin: 4px 0; }
       .bar-track { background: #f1f5f9; height: 14px; border-radius: 4px; overflow: hidden; }
       .bar-fill { height: 100%; border-radius: 4px; }
-      .bar-val { text-align: right; font-variant-numeric: tabular-nums; font-weight: 700; }
+      .bar-val { text-align: right; font-variant-numeric: tabular-nums; font-weight: 700; white-space: nowrap; }
       .ladder-row { display: flex; justify-content: space-between; gap: 8px; font-size: 11px; padding: 3px 0; border-bottom: 1px solid #f1f5f9; }
       .warn { background: #fef3c7; color: #92400e; padding: 1px 5px; border-radius: 4px; font-family: monospace; }
       .ok { background: #ecfdf5; color: #065f46; padding: 1px 5px; border-radius: 4px; font-family: monospace; }
@@ -53,7 +53,7 @@
       <div class="grid">
         <section class="panel"><div class="panel-head"><h2>A. U5 Diversification Waves (24k BCE → 1600 CE)</h2><span class="badge">5-Act LTT</span></div><div class="lg" id="p-ltt-lg"></div><div class="ltt-box" id="p-ltt"></div></section>
         <section class="panel"><div class="panel-head"><h2>B. European U5 Ancient DNA Map</h2><span class="badge" id="p-anc-badge">♀ &amp; ♂</span></div><div class="lg" id="p-map-lg"></div><div class="map-box" id="p-map"></div></section>
-        <section class="panel"><div class="panel-head"><h2>C. Primary U5 Branches &amp; Top Homelands</h2><span class="badge">1.0× Pop Weighting</span></div><div id="p-branches"></div></section>
+        <section class="panel"><div class="panel-head"><h2>C. Primary U5 Branches &amp; 1.0× Living Carriers</h2><span class="badge">1.0× Full-Pop Weighting</span></div><p style="margin:0;font-size:11px;color:#475569;">Both women and men inherit mtDNA — population-weighted living carrier estimates use 1.0× full national population (never 0.5×).</p><div id="p-branches"></div></section>
         <section class="panel"><div class="panel-head"><h2>D. U5 → U5b1d1a5 Backbone &amp; Back-Mutation Ladder</h2><span class="badge">Coding vs. HVR1</span></div><div id="p-ladder"></div></section>
       </div>
       <footer class="p-foot"><span id="p-foot-l">U5 mtDNA Atlas · Aggregate public FTDNA Discover data — zero PII.</span><span>https://davrock.github.io/u5-mtdna-atlas/</span></footer>

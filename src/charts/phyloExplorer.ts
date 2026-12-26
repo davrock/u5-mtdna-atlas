@@ -67,51 +67,76 @@ export function initPhyloExplorer(
 
   function renderDetail(cl: string) {
     const c = byClade.get(cl); if (!c) return;
+    const share = ((c.global_testers / Math.max(1, data.meta.u5_global_testers)) * 100).toFixed(2);
+    const ieShare = c.global_testers > 0 ? ((c.ie_count / c.global_testers) * 100).toFixed(1) : '0.0';
+    const ci = c.tmrca_oldest !== null && c.tmrca_youngest !== null ? ` <span class="muted">(CI ${fmtYear(c.tmrca_oldest)} – ${fmtYear(c.tmrca_youngest)})</span>` : '';
+    const kids = (chMap.get(c.clade) ?? []).sort((a, b) => b.global_testers - a.global_testers);
+    const depth = Math.max(0, (paths.get(c.clade)?.length ?? 1) - 1);
+    const botLabel = c.bottleneck_yrs !== null ? `${c.bottleneck_yrs.toLocaleString()} yrs (${fmtYear(c.formed_mean)} &rarr; ${fmtYear(c.tmrca_mean)})` : '—';
+    const isSb = data.ltt.starbursts.some((s) => s.clade === c.clade);
+    const par = c.parent && byClade.has(c.parent) ? c.parent : null;
     dtEl!.innerHTML = `
-      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:0.5rem;">
-        <div><h3 style="margin:0;font-family:var(--font-mono);">${escapeHtml(c.clade)}</h3><div class="muted" style="font-size:0.8rem;">${escapeHtml(c.label)}</div></div>
-        <span class="badge-neutral">${escapeHtml(c.group)}</span>
+      <div class="card-head-row" style="margin-bottom:0.4rem;">
+        <div><h3 style="margin:0;font-family:var(--font-mono);"><code>${escapeHtml(c.clade)}</code></h3><div class="muted" style="font-size:0.8rem;">${escapeHtml(c.label)}</div></div>
+        <span class="badge-neutral">${c.global_testers.toLocaleString()} global (${share}%)</span>
       </div>
-      <div class="lookup-metrics" style="margin:0.65rem 0;">
-        <span>Global: <strong>${c.global_testers.toLocaleString()}</strong></span>
-        <span>Ireland: <strong>${c.ie_count}</strong></span>
-        <span>TMRCA: <strong>${fmtYear(c.tmrca_mean)}</strong></span>
-        ${c.bottleneck_yrs ? `<span>Bottleneck: <strong>${c.bottleneck_yrs.toLocaleString()} yrs</strong></span>` : ''}
+      <div class="detail-kv">
+        <span>Parent Branch</span><span>${par ? `<button type="button" class="clade-link-btn" id="pd-parent-link">${escapeHtml(par)}</button>` : 'Root of U5 atlas'}</span>
+        <span>Formed &rarr; TMRCA</span><span><strong>${fmtYear(c.formed_mean)}</strong> &rarr; <strong>${fmtYear(c.tmrca_mean)}</strong>${ci}</span>
+        <span>Bottleneck Span</span><span><strong>${botLabel}</strong></span>
+        <span>Mutations</span><span><strong>${c.own_variants.length}</strong> own &middot; ${c.coding_count} Coding / ${c.hvr_count} HVR cumulative</span>
+        <span>Direct Sub-branches</span><span><strong>${c.children_count}</strong>${isSb ? ' <span class="badge-accent">Starburst</span>' : ''}</span>
+        <span>Ireland-EKA</span><span><strong>${c.ie_count}</strong> (${ieShare}% of clade)</span>
+        <span>Tree Depth</span><span>Level ${depth} below U5</span>
       </div>
-      ${c.own_variants.length ? `<div style="display:flex;flex-wrap:wrap;gap:0.3rem;margin-bottom:0.65rem;">${c.own_variants.map((v) => {
+      ${c.own_variants.length ? `<div style="display:flex;flex-wrap:wrap;gap:0.3rem;margin:0.55rem 0;">${c.own_variants.map((v) => {
         const warn = v.is_back_mutation || v.rate_class.toLowerCase() === 'fast' || v.region.toLowerCase().startsWith('hvr');
-        return `<span class="${warn ? 'badge-warn' : 'badge-neutral'}" style="font-family:var(--font-mono);font-size:0.7rem;">${escapeHtml(v.name)} (${escapeHtml(v.region)})</span>`;
+        return `<span class="${warn ? 'badge-warn' : 'badge-neutral'}" style="font-family:var(--font-mono);font-size:0.7rem;">${escapeHtml(v.name)} (${escapeHtml(v.region)})${v.is_back_mutation || v.name.includes('!') ? ' !' : ''}</span>`;
       }).join('')}</div>` : ''}
-      <div style="display:flex;flex-wrap:wrap;gap:0.45rem;">
+      ${kids.length ? `<div class="tree-kids" style="margin:0.5rem 0;display:flex;flex-wrap:wrap;gap:0.35rem;align-items:center;" role="group" aria-label="Branches below ${escapeHtml(c.clade)}"><span class="muted" style="font-size:0.75rem;">Drill down:</span> ${kids.slice(0, 12).map((k) => `<button type="button" class="example-chip" data-kid="${escapeHtml(k.clade)}">${escapeHtml(k.clade)} <span class="muted">${k.global_testers.toLocaleString()}</span></button>`).join('')}${kids.length > 12 ? `<span class="muted" style="font-size:0.74rem;">+${kids.length - 12} more</span>` : ''}</div>` : ''}
+      <div style="display:flex;flex-wrap:wrap;gap:0.45rem;margin-top:0.6rem;">
+        ${par ? `<button type="button" class="btn-secondary" id="pd-up" style="padding:0.34rem 0.72rem;font-size:0.78rem;">&uarr; Zoom Out to ${escapeHtml(par)}</button>` : ''}
+        ${c.clade !== 'U5' ? `<button type="button" class="btn-ghost" id="pd-root" style="padding:0.34rem 0.65rem;font-size:0.78rem;">Reset to U5</button>` : ''}
         <a class="btn-primary" href="./clade/${encodeURIComponent(cladeSlug(c.clade))}/" style="padding:0.34rem 0.72rem;font-size:0.78rem;">Clade Page</a>
         <button type="button" class="btn-secondary" id="pd-cmp" style="padding:0.34rem 0.72rem;font-size:0.78rem;">Compare MRCA</button>
         <a class="btn-ghost" href="${escapeHtml(discoverMtUrl(c.clade))}" target="_blank" rel="noopener" style="padding:0.34rem 0.65rem;font-size:0.78rem;">Discover &nearr;</a>
         <a class="btn-ghost" href="${escapeHtml(yfullMtUrl(c.clade))}" target="_blank" rel="noopener" style="padding:0.34rem 0.65rem;font-size:0.78rem;">YFull &nearr;</a>
       </div>`;
     dtEl!.querySelector('#pd-cmp')?.addEventListener('click', () => onCompare(c.clade));
+    dtEl!.querySelector('#pd-up')?.addEventListener('click', () => { if (par) zoomToClade(par); });
+    dtEl!.querySelector('#pd-parent-link')?.addEventListener('click', () => { if (par) zoomToClade(par); });
+    dtEl!.querySelector('#pd-root')?.addEventListener('click', () => zoomToClade('U5'));
+    dtEl!.querySelectorAll<HTMLButtonElement>('[data-kid]').forEach((b) => { b.onclick = () => zoomToClade(b.dataset.kid!); });
   }
 
   function renderSunburst() {
     sbEl!.innerHTML = '';
     const hier = d3.hierarchy<TNode>(mk(focus), (d) => d.children).sum((d) => Math.max(0, d.ownWeight)).sort((a, b) => (b.value ?? 0) - (a.value ?? 0));
-    const maxD = Math.min(5, Math.max(1, hier.height));
-    const size = Math.min(560, Math.max(280, sbEl!.clientWidth || 500));
-    const R = size / 2 - 12;
+    const maxD = Math.min(6, Math.max(1, hier.height));
+    const size = Math.min(580, Math.max(300, sbEl!.clientWidth || 540));
+    const R = size / 2 - 8;
+    const innerR = Math.max(36, R * 0.18);
+    const ringW = (R - innerR) / maxD;
     const root = d3.partition<TNode>().size([2 * Math.PI, maxD + 1])(hier) as Wedge;
-    const arc = d3.arc<Wedge>().startAngle((d) => d.x0).endAngle((d) => d.x1).padAngle((d) => Math.min((d.x1 - d.x0) / 2, 0.008)).innerRadius((d) => Math.max(0, (d.y0 / (maxD + 1)) * R)).outerRadius((d) => Math.max(0, ((Math.min(d.y1, maxD + 1) - 0.04) / (maxD + 1)) * R));
+    const arc = d3.arc<Wedge>()
+      .startAngle((d) => d.x0)
+      .endAngle((d) => d.x1)
+      .padAngle((d) => Math.min((d.x1 - d.x0) / 2, 0.006))
+      .innerRadius((d) => innerR + (d.depth - 1) * ringW)
+      .outerRadius((d) => innerR + d.depth * ringW - 1.4);
     const svg = d3.select(sbEl!).append('svg').attr('viewBox', `${-size / 2} ${-size / 2} ${size} ${size}`).style('width', '100%').style('max-width', `${size}px`).style('height', 'auto').style('display', 'block').style('margin', '0 auto');
-    const vis = root.descendants().filter((d) => d.depth > 0 && d.depth <= maxD && d.x1 - d.x0 > 0.012);
-    svg.selectAll('path').data(vis).join('path').attr('d', (d) => arc(d) ?? '').attr('fill', fillOf).attr('fill-opacity', (d) => Math.max(0.45, 0.92 - d.depth * 0.08)).attr('stroke', 'var(--surface)').attr('stroke-width', 1).style('cursor', 'pointer')
+    const vis = root.descendants().filter((d) => d.depth > 0 && d.depth <= maxD && d.x1 - d.x0 > 0.01);
+    svg.selectAll('path').data(vis).join('path').attr('d', (d) => arc(d) ?? '').attr('fill', fillOf).attr('fill-opacity', (d) => Math.max(0.5, 0.94 - (d.depth - 1) * 0.07)).attr('stroke', 'var(--surface)').attr('stroke-width', 1).style('cursor', 'pointer')
       .on('mousemove', (ev, d) => showTip(ev, `<strong>${escapeHtml(d.data.clade)}</strong><br/>Global: <b>${d.data.data.global_testers.toLocaleString()}</b> · IE: <b>${d.data.data.ie_count}</b><br/>TMRCA: ${fmtYear(d.data.data.tmrca_mean)}`))
       .on('mouseleave', hideTip)
       .on('click', (_ev, d) => zoomToClade(d.data.clade));
-    svg.selectAll('text.wl').data(vis.filter((d) => (d.x1 - d.x0) * (d.y0 + 1) > 0.42 && d.depth <= 3)).join('text')
-      .attr('transform', (d) => { const a = (((d.x0 + d.x1) / 2) * 180) / Math.PI; const r = (((d.y0 + d.y1) / 2) / (maxD + 1)) * R; return `rotate(${a - 90}) translate(${r},0) rotate(${a < 180 ? 0 : 180})`; })
+    svg.selectAll('text.wl').data(vis.filter((d) => (d.x1 - d.x0) * (innerR + (d.depth - 0.5) * ringW) > 34 && d.depth <= 4)).join('text')
+      .attr('transform', (d) => { const a = (((d.x0 + d.x1) / 2) * 180) / Math.PI; const r = innerR + (d.depth - 0.5) * ringW; return `rotate(${a - 90}) translate(${r},0) rotate(${a < 180 ? 0 : 180})`; })
       .attr('dy', '0.35em').attr('text-anchor', 'middle').style('font-size', '9.5px').style('font-weight', '700').style('fill', '#fff').style('pointer-events', 'none')
       .text((d) => d.data.clade.length > 9 ? `${d.data.clade.slice(0, 8)}…` : d.data.clade);
     const par = byClade.get(focus)?.parent;
     const ctr = svg.append('g').style('cursor', par ? 'pointer' : 'default');
-    ctr.append('circle').attr('r', Math.max(30, R / (maxD + 1) - 2)).attr('fill', 'var(--surface-alt)').attr('stroke', 'var(--border-strong)');
+    ctr.append('circle').attr('r', innerR - 2).attr('fill', 'var(--surface-alt)').attr('stroke', 'var(--border-strong)');
     ctr.append('text').attr('text-anchor', 'middle').attr('dy', par ? '-0.1em' : '0.35em').style('font-size', '11px').style('font-weight', '800').style('font-family', 'var(--font-mono)').style('fill', 'var(--ink)').text(focus);
     if (par && byClade.has(par)) { ctr.append('text').attr('text-anchor', 'middle').attr('dy', '1.15em').style('font-size', '9px').style('fill', 'var(--ink-muted)').text(`↑ ${par}`); ctr.on('click', () => zoomToClade(par)); }
 

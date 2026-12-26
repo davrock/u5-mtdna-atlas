@@ -39,7 +39,12 @@ async function renderPoster() {
   svgB.selectAll('circle').data(data.ancient.geocoded).join('circle').attr('cx', (d) => (proj([d.lon!, d.lat!]) || [0, 0])[0]).attr('cy', (d) => (proj([d.lon!, d.lat!]) || [0, 0])[1]).attr('r', (d) => d.country === 'Ireland' ? 4.8 : 3.2).attr('fill', (d) => d.color).attr('fill-opacity', 0.8).attr('stroke', '#fff').attr('stroke-width', 0.45);
 
   const br = data.branches.slice(0, 8), maxSh = d3.max(br, (b) => b.share_of_u5_pct) || 1;
-  document.getElementById('p-branches')!.innerHTML = br.map((b) => `<div class="bar-row"><strong>${b.clade}</strong><span class="bar-track"><div class="bar-fill" style="width:${Math.max(2, (b.share_of_u5_pct / maxSh) * 100)}%;background:${b.color};"></div></span><span class="bar-val">${b.global_testers.toLocaleString()}</span></div>`).join('');
+  const biasByClade = new Map(data.bias_comparison.map((x) => [x.clade, x]));
+  document.getElementById('p-branches')!.innerHTML = br.map((b) => {
+    const liv = biasByClade.get(b.clade)?.est_living;
+    const livTxt = liv ? ` (~${Math.round(liv / 1000).toLocaleString()}k 1.0×)` : '';
+    return `<div class="bar-row"><strong>${b.clade}</strong><span class="bar-track"><div class="bar-fill" style="width:${Math.max(2, (b.share_of_u5_pct / maxSh) * 100)}%;background:${b.color};"></div></span><span class="bar-val">${b.global_testers.toLocaleString()}${livTxt}</span></div>`;
+  }).join('');
 
   document.getElementById('p-ladder')!.innerHTML = data.u5b1d_ladder.map((st) => {
     const vars = st.own_variants.map((v) => `<span class="${v.is_back_mutation || v.region.startsWith('HVR') ? 'warn' : 'ok'}">${v.name}</span>`).join(' ');

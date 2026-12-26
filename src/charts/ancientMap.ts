@@ -3,6 +3,7 @@ import { feature } from 'topojson-client';
 import countriesAtlas from 'world-atlas/countries-110m.json';
 import type { AncientSample, U5AtlasData } from '../types';
 import { discoverMtUrl, getAncientCitation, ISO_NUM_TO_COUNTRY, yfullMtUrl } from '../utils/editorialAtlas';
+import { cladeSlug } from '../utils/lineage';
 import { downloadCsv, exportSvgWithCitation } from '../utils/researchExport';
 import { escapeHtml, fmtYear, type TipFn } from './ltt';
 
@@ -31,7 +32,13 @@ const CULTURES = [
   { key: 'med', label: 'Viking & Medieval', match: /viking|norse|medieval|iron/i },
 ];
 
-export async function initAncientMapModule(data: U5AtlasData, showTip: TipFn, hideTip: () => void, onSelect?: (code: string) => void) {
+export async function initAncientMapModule(
+  data: U5AtlasData,
+  showTip: TipFn,
+  hideTip: () => void,
+  onSelect?: (code: string) => void,
+  onCompare?: (clade: string) => void,
+) {
   const stage = document.getElementById('ancient-map-chart');
   const detailEl = document.getElementById('anc-detail');
   const slider = document.getElementById('anc-year-slider') as HTMLInputElement | null;
@@ -45,6 +52,16 @@ export async function initAncientMapModule(data: U5AtlasData, showTip: TipFn, hi
 
   const allGeo = data.ancient.geocoded;
   const allPend = data.ancient.pending_coords;
+  const allSamples = [...allGeo, ...allPend];
+  const lookupSet = new Set(data.lookup.map((c) => c.clade));
+  const resolveCladePage = (s: AncientSample): string | null => {
+    if (lookupSet.has(s.haplogroup)) return s.haplogroup;
+    if (s.mrca && lookupSet.has(s.mrca)) return s.mrca;
+    for (let i = (s.ancestors?.length ?? 0) - 1; i >= 0; i--) {
+      if (lookupSet.has(s.ancestors[i])) return s.ancestors[i];
+    }
+    return null;
+  };
   document.getElementById('anc-summary')!.textContent = `${data.meta.ancient_geocoded} geocoded U5 burials (+${data.meta.ancient_pending_count} awaiting coords; ♀ ${data.meta.ancient_female_count} / ♂ ${data.meta.ancient_male_count})`;
   document.getElementById('anc-geo-count')!.textContent = String(allGeo.length);
   document.getElementById('anc-pend-count')!.textContent = String(allPend.length);
@@ -78,6 +95,10 @@ export async function initAncientMapModule(data: U5AtlasData, showTip: TipFn, hi
     if (!detailEl) return;
     if (!s) { detailEl.innerHTML = '<p class="small-note">Click any U5 burial dot to inspect details.</p>'; return; }
     const cit = getAncientCitation(s);
+    const linkedClade = resolveCladePage(s);
+    const coBurials = s.site && s.country
+      ? allSamples.filter((x) => x.code !== s.code && x.site === s.site && x.country === s.country).slice(0, 8)
+      : [];
     detailEl.innerHTML = `
       <div style="display:flex;justify-content:space-between;gap:0.5rem;">
         <div><h3 style="margin:0;">${escapeHtml(s.name)}</h3><div class="muted" style="font-size:0.78rem;"><code>${escapeHtml(s.code)}</code> &middot; ${escapeHtml(s.site || 'Site n.s.')}, ${escapeHtml(s.country)}</div></div>
@@ -90,7 +111,19 @@ export async function initAncientMapModule(data: U5AtlasData, showTip: TipFn, hi
       </div>
       <p class="small-note" style="margin:0 0 0.45rem;"><strong>Context:</strong> ${escapeHtml([s.culture, s.time_period].filter(Boolean).join(' · ') || 'Published ancient genome')}</p>
       <p class="small-note" style="margin:0 0 0.65rem;"><strong>Source:</strong> <a href="${escapeHtml(cit.doiUrl)}" target="_blank" rel="noopener">${escapeHtml(cit.citation)} &nearr;</a></p>
-      <div style="display:flex;gap:0.45rem;flex-wrap:wrap;"><a class="btn-secondary" href="${escapeHtml(discoverMtUrl(s.mrca || s.haplogroup, 'ancient'))}" target="_blank" rel="noopener" style="padding:0.32rem 0.65rem;font-size:0.78rem;">Discover &nearr;</a><a class="btn-ghost" href="${escapeHtml(yfullMtUrl(s.mrca || s.haplogroup))}" target="_blank" rel="noopener" style="padding:0.32rem 0.65rem;font-size:0.78rem;">YFull &nearr;</a></div>`;
+      <div class="anc-deep-actions" style="display:flex;gap:0.4rem;flex-wrap:wrap;">
+        ${linkedClade ? `<a class="btn-primary" href="./clade/${encodeURIComponent(cladeSlug(linkedClade))}/" style="padding:0.32rem 0.65rem;font-size:0.78rem;">Open ${escapeHtml(linkedClade)} Page</a>` : ''}
+        ${linkedClade && onCompare ? `<button type="button" class="btn-secondary" id="anc-cmp-clade" style="padding:0.32rem 0.65rem;font-size:0.78rem;">Compare MRCA</button>` : ''}
+        <a class="btn-ghost" href="${escapeHtml(discoverMtUrl(s.mrca || s.haplogroup, 'ancient'))}" target="_blank" rel="noopener" style="padding:0.32rem 0.65rem;font-size:0.78rem;">Discover &nearr;</a>
+        <a class="btn-ghost" href="${escapeHtml(yfullMtUrl(s.mrca || s.haplogroup))}" target="_blank" rel="noopener" style="padding:0.32rem 0.65rem;font-size:0.78rem;">YFull &nearr;</a>
+      </div>
+      ${coBurials.length ? `<div class="anc-coburials" style="margin-top:0.65rem;padding-top:0.55rem;border-top:1px solid var(--border);"><div class="muted" style="margin-bottom:0.3rem;font-size:0.76rem;"><strong>Same-site co-burials (${escapeHtml(s.site)}):</strong></div><div class="anc-coburial-list">${coBurials.map((cb) => `<button type="button" class="anc-coburial-chip" data-cob="${escapeHtml(cb.code)}"><i style="background:${escapeHtml(cb.color)}"></i>${escapeHtml(cb.name)} <span>${escapeHtml(cb.haplogroup)}</span></button>`).join('')}</div></div>` : ''}`;
+    if (linkedClade && onCompare) {
+      detailEl.querySelector('#anc-cmp-clade')?.addEventListener('click', () => onCompare(linkedClade));
+    }
+    detailEl.querySelectorAll<HTMLButtonElement>('[data-cob]').forEach((b) => {
+      b.onclick = () => focusSample(b.dataset.cob!);
+    });
   }
 
   function redraw() {
