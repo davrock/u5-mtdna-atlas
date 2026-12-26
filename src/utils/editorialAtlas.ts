@@ -16,11 +16,6 @@ export const MTDNA_ALIASES: Record<string, string> = {
   sami: 'U5b1b',
   'sámi': 'U5b1b',
   berber: 'U5b1b',
-  louth: 'U5b1d1a5',
-  u5b1d1a5: 'U5b1d1a5',
-  t742c: 'U5b1d1a',
-  c12123t: 'U5b1d1a5',
-  'c16189t': 'U5b1d',
   'european hg': 'U5',
 };
 

@@ -176,8 +176,8 @@ async function boot() {
   document.getElementById('kpi-ancient-sub')!.textContent = `♀ ${m.ancient_female_count} · ♂ ${m.ancient_male_count} (+${m.ancient_pending_count} pending)`;
   document.getElementById('kpi-homeland')!.textContent = m.top_homeland;
   document.getElementById('kpi-homeland-sub')!.textContent = `${m.top_homeland_pct}% of ${m.top_homeland} kits`;
-  document.getElementById('kpi-focus')!.textContent = `${m.u5b1d1a5_ie_testers} / ${m.u5b1d1a5_testers}`;
-  document.getElementById('kpi-focus-sub')!.textContent = `Ireland kits (U5b1d1a5, C12123T)`;
+  document.getElementById('kpi-variants')!.textContent = DATA.variant_stats.total_own_variants.toLocaleString();
+  document.getElementById('kpi-variants-sub')!.textContent = `${DATA.variant_stats.back_mutation_count} back-mutations '!'`;
   document.getElementById('ftr-ver')!.textContent = m.tree_name;
   document.getElementById('ftr-date')!.textContent = m.generated_at_utc.slice(0, 10);
 
@@ -238,8 +238,8 @@ async function boot() {
     clades: DATA.lookup,
     testersOf: (c) => c.global_testers,
     scope: `Index holds ${DATA.lookup.length} connected U5 subclades.`,
-    examples: ['U5b1d1a5', 'U5b1d', 'U5b1b', 'U5a1a', 'U5b2a', 'U5b3'],
-    surprise: ['U5b1d1a5', 'U5b1b', 'U5b1c', 'U5b1h', 'U5b2a', 'U5b2c', 'U5a1a', 'U5b3'],
+    examples: ['U5a1', 'U5a2', 'U5b1b', 'U5b1c', 'U5b2a', 'U5b3'],
+    surprise: ['U5a1a', 'U5a1b', 'U5a2b', 'U5b1b', 'U5b1c', 'U5b1h', 'U5b2a', 'U5b2b', 'U5b2c', 'U5b3'],
     getBurials: () => [...DATA.ancient.geocoded, ...DATA.ancient.pending_coords].map((s) => ({ code: s.code, name: s.name, haplogroup: s.haplogroup, year_mean: s.year_mean, country: s.country, site: s.site, culture: s.culture, sex: s.sex })),
     getCountries: () => DATA.heatmap.countries.map((country) => ({ country })),
     getVariants: () => variants,
@@ -271,13 +271,13 @@ async function boot() {
 
   compareCtrl = initMrcaCalculator({
     atlasId: 'mtdna-u5', rootClade: 'U5', testersLabel: 'Global testers',
-    defaultA: 'U5b1d1a5', defaultB: 'U5b1c',
+    defaultA: 'U5a1', defaultB: 'U5b1',
     refYear: Number(m.generated_at_utc.slice(0, 4)) || 2026,
     presets: [
-      { a: 'U5b1d1a5', b: 'U5b1c', label: 'U5b1d1a5 vs. U5b1c' },
-      { a: 'U5b1d', b: 'U5b1b', label: 'U5b1d vs. U5b1b' },
-      { a: 'U5a1a', b: 'U5b2a', label: 'U5a1a vs. U5b2a' },
-      { a: 'U5b1', b: 'U5b3', label: 'U5b1 vs. U5b3' },
+      { a: 'U5a1', b: 'U5b1', label: 'U5a1 vs. U5b1' },
+      { a: 'U5a1a', b: 'U5a2', label: 'U5a1a vs. U5a2' },
+      { a: 'U5b1b', b: 'U5b1c', label: 'U5b1b vs. U5b1c' },
+      { a: 'U5b2a', b: 'U5b3', label: 'U5b2a vs. U5b3' },
     ],
     getClades: () => DATA.lookup.map((c) => ({ clade: c.clade, label: c.label, testers: c.global_testers, tmrcaMean: c.tmrca_mean, formedMean: c.formed_mean, color: c.color, ancestors: c.ancestors, discoverUrl: c.discover_url })),
     getBurials: () => [...DATA.ancient.geocoded, ...DATA.ancient.pending_coords].map((s) => ({ code: s.code, name: s.name, haplogroup: s.haplogroup, year_mean: s.year_mean, country: s.country, ancestors: s.ancestors, site: s.site, culture: s.culture, sex: s.sex, ydna: s.haplogroup_y })),
@@ -290,7 +290,7 @@ async function boot() {
     onOpenBurial: (code) => { switchTab('ancient', true); void ensureMap(code); },
   });
 
-  mountCiteButton(`U5 & U5b1d1a5 Deep mtDNA Atlas (FTDNA Discover ${m.tree_name}, snapshot ${m.generated_at_utc.slice(0, 10)}). https://davrock.github.io/u5-mtdna-atlas/`);
+  mountCiteButton(`U5 Deep mtDNA Atlas (FTDNA Discover ${m.tree_name}, snapshot ${m.generated_at_utc.slice(0, 10)}). https://davrock.github.io/u5-mtdna-atlas/`);
   wireShareButton('share-view-btn');
   wireKeyboardShortcuts();
 
@@ -307,7 +307,7 @@ async function boot() {
 
   const applyState = (st: UrlState) => {
     switchTab(st.tab || 'ltt', false);
-    if (st.tab === 'compare' && (st.a || st.b)) compareCtrl?.setPair(st.a || 'U5b1d1a5', st.b || 'U5b1c', false);
+    if (st.tab === 'compare' && (st.a || st.b)) compareCtrl?.setPair(st.a || 'U5a1', st.b || 'U5b1', false);
     if (st.tab === 'ancient' && st.sample) void ensureMap(st.sample);
     if (st.tab === 'phylo' && st.clade) zoomTreeWithFallback(st.clade, st.via);
     if (st.clade) search?.openFromUrl(st.clade, st.via);

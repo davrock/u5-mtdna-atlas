@@ -21,7 +21,7 @@ import {
 const ATLASES: { id: AtlasId; slug: string; short: string }[] = [
   { id: 'mtdna-world', slug: 'mtdna-world-atlas', short: 'World mtDNA' },
   { id: 'mtdna-ireland', slug: 'ireland-mtdna-atlas', short: 'Ireland mtDNA' },
-  { id: 'mtdna-u5', slug: 'u5-mtdna-atlas', short: 'U5 & U5b1d1a5' },
+  { id: 'mtdna-u5', slug: 'u5-mtdna-atlas', short: 'U5 mtDNA' },
 ];
 
 export function esc(s: string): string {
@@ -197,7 +197,7 @@ export function initCladeSearch<T extends { clade: string }>(opts: CladeSearchOp
 
   const hasUniversal = Boolean(opts.getBurials || opts.getCountries || opts.getVariants);
   if (hasUniversal) {
-    input.placeholder = 'Search U5 subclades (U5b1d1a5, U5a1a), mutations (T742C, C12123T), burials, or countries…';
+    input.placeholder = 'Search U5 clades, mutations, burials, countries…';
   }
 
   let lastFocus: HTMLElement | null = null;

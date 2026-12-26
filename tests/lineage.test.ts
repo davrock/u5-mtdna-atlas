@@ -45,8 +45,8 @@ test('matchClades and resolveMtdnaAlias work for mtDNA queries', () => {
   assert.equal(resolveMtdnaAlias('mt-eve'), 'U5');
   assert.equal(resolveMtdnaAlias('Cheddar Man'), 'U5b1');
   assert.equal(resolveMtdnaAlias('Loschbour'), 'U5a1a');
-  assert.equal(resolveMtdnaAlias('T742C'), 'U5b1d1a');
-  assert.equal(resolveMtdnaAlias('C12123T'), 'U5b1d1a5');
+  assert.equal(resolveMtdnaAlias('Killuragh'), 'U5b2a');
+  assert.equal(resolveMtdnaAlias('louth'), null);
 });
 
 test('orientRootFirst, buildFullPaths, and findNearestBurials handle Mitotree root L', () => {

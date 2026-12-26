@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Compile deep U5 & U5b1d1a5 Mitotree crawl (raw_cache/discover_u5_mtdna_summary.json)
+Compile deep U5 Mitotree crawl (raw_cache/discover_u5_mtdna_summary.json)
 into public/data/u5-mtdna-atlas.json for Tier-3 U5 mtDNA Atlas.
 
 Strictly public aggregate clade statistics & published ancient genomes only —
@@ -37,7 +37,7 @@ HEATMAP_COUNTRIES = [
 
 HEATMAP_CLADES = [
     "U5", "U5a", "U5a1", "U5a2", "U5b", "U5b1",
-    "U5b1b", "U5b1c", "U5b1d", "U5b2", "U5b2a", "U5b3",
+    "U5b1b", "U5b1c", "U5b2", "U5b2a", "U5b2b", "U5b3",
 ]
 
 COUNTRY_POP_MILLIONS = {
@@ -53,11 +53,6 @@ COUNTRY_POP_MILLIONS = {
 
 DIASPORA = {"United States", "Canada", "Australia", "Brazil"}
 
-U5B1D_LADDER_ORDER = [
-    "U5", "U5a'b", "U5b^", "U5b", "U5b1'2'3", "U5b1",
-    "U5b1d", "U5b1d1", "U5b1d1a'f", "U5b1d1a", "U5b1d1a5",
-]
-
 CLADE_LABELS = {
     "U5": "U5 — Europe's Oldest Maternal Haplogroup",
     "U5a'b": "U5a'b — Basal Split (~30,300 BCE)",
@@ -66,16 +61,15 @@ CLADE_LABELS = {
     "U5a1a": "U5a1a — Loschbour & Nordic/British",
     "U5a1b": "U5a1b — Post-LGM European Expansion",
     "U5a2": "U5a2 — Finland, Baltic & Russia",
+    "U5a2b": "U5a2b — Northern & Central European",
+    "U5a2c": "U5a2c — Atlantic & Western European",
     "U5b^": "U5b^ — Western European Backbone",
     "U5b": "U5b — Atlantic, Nordic & Iberian",
     "U5b1": "U5b1 — Cheddar Man & Sámi/Atlantic",
     "U5b1b": "U5b1b — Sámi & Berber Sister Line",
     "U5b1c": "U5b1c — Poulnabrone Portal Tomb",
-    "U5b1d": "U5b1d — Double Back-Mutation Node",
-    "U5b1d1": "U5b1d1 — Ireland-Peak Subclade",
-    "U5b1d1a'f": "U5b1d1a'f — G15355A Node",
-    "U5b1d1a": "U5b1d1a — T742C Coding Branch",
-    "U5b1d1a5": "U5b1d1a5 — Ireland-Enriched (~328 CE)",
+    "U5b1d": "U5b1d — Western & Atlantic Subclade",
+    "U5b1e": "U5b1e — Central & Eastern European",
     "U5b1h": "U5b1h — Bichon Cave Paleolithic",
     "U5b2": "U5b2 — Western & Central Europe",
     "U5b2a": "U5b2a — Killuragh Cave Mesolithic",
@@ -218,11 +212,11 @@ def main():
         rows.sort(key=lambda x: (-(x["prevalence_pct"] or 0), -x["count"]))
         return rows
 
-    # Branches summary
+    # Branches summary (balanced across all 5 primary branches)
     notable_keys = [
         "U5a1", "U5a2", "U5b1", "U5b2", "U5b3",
-        "U5a1a", "U5a1b", "U5b1b", "U5b2a", "U5b2b",
-        "U5b1c", "U5b2c", "U5b1d", "U5b1d1", "U5b1d1a", "U5b1d1a5",
+        "U5a1a", "U5a1b", "U5a2b", "U5b1b", "U5b2a",
+        "U5b2b", "U5b1c", "U5b2c", "U5b1d",
     ]
     branches = []
     for k in notable_keys:
@@ -496,24 +490,6 @@ def main():
             "discover_url": discover_url(name),
         })
 
-    # Complete U5 -> U5b1d1a5 backbone mutation ladder
-    lookup_map = {c["clade"]: c for c in lookup}
-    u5b1d_ladder = []
-    for cl in U5B1D_LADDER_ORDER:
-        c = lookup_map.get(cl)
-        if not c:
-            continue
-        u5b1d_ladder.append({
-            "clade": cl,
-            "label": c["label"],
-            "global_testers": c["global_testers"],
-            "ie_count": c["ie_count"],
-            "formed_mean": c["formed_mean"],
-            "tmrca_mean": c["tmrca_mean"],
-            "own_variants": c["own_variants"],
-            "children_count": c["children_count"],
-        })
-
     top_recurrent = []
     for base, hits in var_to_clades.items():
         has_bang = any("!" in h["name"] for h in hits)
@@ -544,10 +520,6 @@ def main():
             "u5b_pct": round(u5b_tot / u5_global * 100.0, 2),
             "u5_ie_testers": u5_ie,
             "u5_ie_pct": round(u5_ie / ie_denom * 100.0, 2),
-            "u5b1d_testers": int(nodes["U5b1d"]["testers_total"]) if "U5b1d" in nodes else 0,
-            "u5b1d_ie_testers": get_country_count(nodes["U5b1d"], "Ireland") if "U5b1d" in nodes else 0,
-            "u5b1d1a5_testers": int(nodes["U5b1d1a5"]["testers_total"]) if "U5b1d1a5" in nodes else 0,
-            "u5b1d1a5_ie_testers": get_country_count(nodes["U5b1d1a5"], "Ireland") if "U5b1d1a5" in nodes else 0,
             "clades_mapped": len(lookup),
             "ancient_total": len(anc_geo) + len(anc_pend),
             "ancient_geocoded": len(anc_geo),
@@ -574,7 +546,6 @@ def main():
             "geocoded": anc_geo,
             "pending_coords": anc_pend,
         },
-        "u5b1d_ladder": u5b1d_ladder,
         "variant_stats": {
             "total_own_variants": total_own_vars,
             "by_region": dict(by_region.most_common()),
@@ -591,10 +562,9 @@ def main():
     print(
         f"BUILT {OUT_PATH} ({os.path.getsize(OUT_PATH):,} bytes)\n"
         f"  {out['meta']['tree_name']} | U5={u5_global:,} (U5a={u5a_tot:,} / U5b={u5b_tot:,}) | clades={len(lookup)}\n"
-        f"  Ireland U5={u5_ie:,} ({out['meta']['u5_ie_pct']}%) | U5b1d={out['meta']['u5b1d_testers']} (IE {out['meta']['u5b1d_ie_testers']}) | U5b1d1a5={out['meta']['u5b1d1a5_testers']} (IE {out['meta']['u5b1d1a5_ie_testers']})\n"
-        f"  Top homeland: {top_home['country']} ({out['meta']['top_homeland_pct']}%)\n"
+        f"  Ireland U5={u5_ie:,} ({out['meta']['u5_ie_pct']}%) | Top homeland: {top_home['country']} ({out['meta']['top_homeland_pct']}%)\n"
         f"  U5 Ancient DNA: {len(anc_geo)} geocoded + {len(anc_pend)} pending (♀ {female_cnt} / ♂ {male_cnt})\n"
-        f"  Own variants: {total_own_vars} ({back_mut_cnt} back-mutations '!') | Ladder steps: {len(u5b1d_ladder)}"
+        f"  Own variants: {total_own_vars} ({back_mut_cnt} back-mutations '!')"
     )
 
 

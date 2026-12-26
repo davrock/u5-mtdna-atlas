@@ -15,7 +15,7 @@ async function renderPoster() {
   document.getElementById('pk-u5')!.textContent = m.u5_global_testers.toLocaleString();
   document.getElementById('pk-split')!.textContent = `${m.u5a_pct}% / ${m.u5b_pct}%`;
   document.getElementById('pk-anc')!.textContent = `${m.ancient_geocoded} sites`;
-  document.getElementById('pk-leaf')!.textContent = `${m.u5b1d1a5_ie_testers} / ${m.u5b1d1a5_testers}`;
+  document.getElementById('pk-clades')!.textContent = `${m.clades_mapped} clades`;
   document.getElementById('p-anc-badge')!.textContent = `♀ ${m.ancient_female_count} · ♂ ${m.ancient_male_count}`;
   document.getElementById('p-foot-l')!.textContent = `U5 mtDNA Atlas · ${m.tree_name} (${m.generated_at_utc.slice(0, 10)}) · Zero PII (EU GDPR-clean).`;
 
@@ -46,10 +46,20 @@ async function renderPoster() {
     return `<div class="bar-row"><strong>${b.clade}</strong><span class="bar-track"><div class="bar-fill" style="width:${Math.max(2, (b.share_of_u5_pct / maxSh) * 100)}%;background:${b.color};"></div></span><span class="bar-val">${b.global_testers.toLocaleString()}${livTxt}</span></div>`;
   }).join('');
 
-  document.getElementById('p-ladder')!.innerHTML = data.u5b1d_ladder.map((st) => {
-    const vars = st.own_variants.map((v) => `<span class="${v.is_back_mutation || v.region.startsWith('HVR') ? 'warn' : 'ok'}">${v.name}</span>`).join(' ');
+  const byClade = new Map(data.lookup.map((c) => [c.clade, c]));
+  const backboneKeys = ['U5', 'U5a', 'U5a1', 'U5a2', 'U5b', 'U5b1', 'U5b2', 'U5b3'];
+  const backboneHtml = backboneKeys.map((name) => {
+    const st = byClade.get(name);
+    if (!st) return '';
+    const vars = st.own_variants.slice(0, 6).map((v) => `<span class="${v.is_back_mutation || v.region.startsWith('HVR') ? 'warn' : 'ok'}">${v.name}</span>`).join(' ');
     return `<div class="ladder-row"><strong>${st.clade}</strong> <span style="color:#64748b;">${fmtYr(st.tmrca_mean)}</span> <span>${vars || '—'}</span></div>`;
   }).join('');
+  const trapsHtml = data.variant_stats.top_recurrent_traps.slice(0, 4).map((t) =>
+    `<div class="ladder-row"><span class="warn">${t.variant}${t.has_back_mutation ? '!' : ''}</span> <span style="color:#64748b;">${t.region} · ${t.rate_class}</span> <span style="color:#475569;">${t.clades.slice(0, 3).join(', ')}</span></div>`
+  ).join('');
+  document.getElementById('p-ladder')!.innerHTML = backboneHtml +
+    `<div style="font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:0.06em;color:#6d28d9;margin:8px 0 3px;">Top Recurrent &amp; Back-Mutation Traps</div>` +
+    trapsHtml;
 
   document.body.dataset.posterReady = 'true';
 }

@@ -3,25 +3,25 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>U5 &amp; U5b1d1a5 Deep mtDNA Atlas (FTDNA Discover Mitotree)</title>
+    <title>U5 Deep mtDNA Atlas (FTDNA Discover Mitotree)</title>
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230f172a'/%3E%3Ccircle cx='16' cy='16' r='9' fill='none' stroke='%23a78bfa' stroke-width='3'/%3E%3Ccircle cx='16' cy='7' r='2.8' fill='%232dd4bf'/%3E%3C/svg%3E" />
     <meta
       name="description"
-      content="Tier 3 leaf-level mtDNA atlas for European Mesolithic haplogroup U5 (23,897 testers) down to U5b1d, U5b1d1a, and Ireland-enriched U5b1d1a5: 5-Act story, sunburst tree, ancient burials, global homelands, and HVR1 back-mutation triage."
+      content="Tier 3 leaf-level mtDNA atlas for European Mesolithic haplogroup U5 across all five primary branches (U5a1, U5a2, U5b1, U5b2, U5b3): 5-Act story, sunburst tree, ancient burials, global homelands, and interactive mutation ladder."
     />
     <meta name="theme-color" content="#0f172a" />
     <link rel="canonical" href="https://davrock.github.io/u5-mtdna-atlas/" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="mtDNA Atlas Suite" />
-    <meta property="og:title" content="U5 &amp; U5b1d1a5 Deep mtDNA Atlas" />
-    <meta property="og:description" content="Explore Europe's oldest maternal lineage from U5 (~41,700 BCE) through Cheddar Man, Loschbour, and Killuragh down to Ireland-enriched U5b1d1a5 (~328 CE)." />
+    <meta property="og:title" content="U5 Deep mtDNA Atlas" />
+    <meta property="og:description" content="Explore Europe's oldest maternal lineage evenly across U5a1, U5a2, U5b1, U5b2, and U5b3 — from Paleolithic origins through Cheddar Man, Loschbour, Killuragh, and modern European populations." />
     <meta property="og:url" content="https://davrock.github.io/u5-mtdna-atlas/" />
     <meta property="og:image" content="https://davrock.github.io/u5-mtdna-atlas/og.png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="U5 &amp; U5b1d1a5 Deep mtDNA Atlas" />
-    <meta name="twitter:description" content="Deep leaf-level atlas for U5: 5-Act Mesolithic story, zoomable tree, European ancient DNA map, 24-nation homelands, and C16189T!! back-mutation triage." />
+    <meta name="twitter:title" content="U5 Deep mtDNA Atlas" />
+    <meta name="twitter:description" content="Deep atlas for haplogroup U5: 5-Act Mesolithic story, zoomable tree, European ancient DNA map, 24-nation homelands, and interactive mutation ladder." />
     <link rel="stylesheet" href="./src/styles.css" />
     <link rel="stylesheet" href="./src/suite.css" />
   </head>
@@ -32,7 +32,7 @@
           <span class="suite-label">mtDNA Atlas</span>
           <a class="tier-link" href="https://davrock.github.io/mtdna-world-atlas/">World mtDNA</a>
           <a class="tier-link" href="https://davrock.github.io/ireland-mtdna-atlas/">Ireland mtDNA</a>
-          <span class="tier-current" aria-current="page">U5 &amp; U5b1d1a5</span>
+          <span class="tier-current" aria-current="page">U5 mtDNA</span>
           <span class="suite-label" style="margin-left:0.65rem;opacity:0.75;">|</span>
           <a class="tier-link" href="https://davrock.github.io/ydna-world-atlas/" target="_blank" rel="noopener">Y-DNA Suite &nearr;</a>
         </div>
@@ -44,9 +44,9 @@
       <div class="container header-inner">
         <div class="header-brand">
           <p class="eyebrow">European Mesolithic Maternal Heritage &bull; Tier 3 Deep Atlas</p>
-          <h1>U5 &amp; U5b1d1a5 Deep mtDNA Atlas</h1>
+          <h1>U5 Deep mtDNA Atlas</h1>
           <p class="subtitle">
-            <strong id="hdr-u5-testers">23,897</strong> global U5 testers on FTDNA Discover (<span id="hdr-tree-ver">Mitotree</span>) &mdash; tracing Europe&rsquo;s oldest surviving maternal haplogroup from <strong>U5</strong> (~41,700 BCE) through <strong>U5a / U5b</strong>, <strong>Cheddar Man</strong>, and <strong>U5b1d</strong> down to Ireland-enriched <strong>U5b1d1a5</strong> (~328 CE).
+            <strong id="hdr-u5-testers">23,897</strong> global U5 testers on FTDNA Discover (<span id="hdr-tree-ver">Mitotree</span>) &mdash; tracing Europe&rsquo;s oldest surviving maternal haplogroup across <strong>U5a1</strong>, <strong>U5a2</strong>, <strong>U5b1</strong>, <strong>U5b2</strong>, and <strong>U5b3</strong>, from Paleolithic origins through <strong>Cheddar Man</strong>, <strong>Loschbour</strong>, <strong>Killuragh</strong>, and modern European populations.
           </p>
         </div>
         <div class="header-right-stack">
@@ -63,14 +63,14 @@
       <div class="container suite-hero" role="search">
         <label for="atlas-lookup-input">Look up any U5 subclade, landmark burial, or mutation</label>
         <div class="search-input-wrap">
-          <input type="search" id="atlas-lookup-input" placeholder="Search U5 subclades (U5b1d1a5, U5a1a), mutations (T742C, C12123T), burials, or countries&hellip;" autocomplete="off" spellcheck="false" enterkeyhint="search" />
+          <input type="search" id="atlas-lookup-input" placeholder="Search U5 clades, mutations, burials, countries&hellip;" autocomplete="off" spellcheck="false" enterkeyhint="search" />
           <span class="search-kbd-hint" aria-hidden="true"><kbd>/</kbd></span>
         </div>
         <div class="suite-tries"><span>Try</span>
-          <button type="button" class="example-chip" data-try="U5b1d1a5">U5b1d1a5</button>
-          <button type="button" class="example-chip" data-try="U5b1d">U5b1d</button>
+          <button type="button" class="example-chip" data-try="U5a1">U5a1</button>
+          <button type="button" class="example-chip" data-try="U5a2">U5a2</button>
           <button type="button" class="example-chip" data-try="U5b1b">U5b1b</button>
-          <button type="button" class="example-chip" data-try="U5a1a">U5a1a</button>
+          <button type="button" class="example-chip" data-try="U5b1c">U5b1c</button>
           <button type="button" class="example-chip" data-try="U5b2a">U5b2a</button>
           <button type="button" class="example-chip" data-try="U5b3">U5b3</button>
           <button type="button" class="example-chip" id="surprise-btn">Surprise me</button>
@@ -89,8 +89,8 @@
           </div>
           <div class="glossary-grid">
             <div><strong>Western Hunter-Gatherer (WHG) Signature:</strong> Over 80% of sampled European Mesolithic genomes carried <strong>U5</strong> (especially U5a and U5b). Living U5 carriers descend directly along unbroken maternal lines stretching back before farming arrived.</div>
-            <div><strong>Back-Mutations (<code>!</code> and <code>!!</code>):</strong> Because fast HVR1 positions like <strong>16189</strong> and <strong>16519</strong> flip back and forth frequently, Mitotree marks reversals with <code>!</code> (single) or <code>!!</code> (double). For example, <code>U5b1</code> carries <code>T16189C!</code> and <code>U5b1d</code> reverts via <code>C16189T!!</code>!</div>
-            <div><strong>Coding SNPs Are Ground Truth:</strong> Always verify U5b1d placements using slow <strong>Coding</strong> mutations &mdash; <code>C5437T</code> (U5b1d), <code>T15721C</code> (U5b1d1), <code>G15355A</code> (U5b1d1a&rsquo;f), <code>T742C</code> (U5b1d1a), and <code>C12123T</code> (U5b1d1a5).</div>
+            <div><strong>Back-Mutations (<code>!</code> and <code>!!</code>):</strong> Because fast HVR1/HVR2 positions like <strong>16189</strong>, <strong>16519</strong>, and <strong>150</strong> flip back and forth frequently across unrelated branches, Mitotree marks reversals with <code>!</code> (single) or <code>!!</code> (double).</div>
+            <div><strong>Coding SNPs Are Ground Truth:</strong> Always verify U5 subclade placements using slow <strong>Coding</strong> mutations (e.g., <code>A12308G</code> for U, <code>T3197C</code> and <code>G9477A</code> for U5a&rsquo;b, <code>A13617G</code> for U5) rather than recurrent HVR1/HVR2 positions like <code>C150T</code> alone.</div>
             <div><strong>1.0&times; Living Carrier Estimates:</strong> Both women and men carry mtDNA, so UN population-weighted carrier estimates multiply normalized prevalence by <strong>full</strong> national population (never 0.5&times;).</div>
             <div><strong>Zero PII &amp; Non-Affiliation:</strong> Built solely from public aggregate FTDNA Discover clade JSONs and published academic ancient genomes &mdash; zero surnames, zero kit IDs, zero private project scraping.</div>
           </div>
@@ -103,10 +103,10 @@
           <span class="kpi-val" id="kpi-u5-total">&mdash;</span>
           <span class="kpi-sub" id="kpi-u5-sub">U5a / U5b split</span>
         </div>
-        <div class="kpi-card has-tip" tabindex="0" data-tip="Connected U5 subclades indexed in this deep atlas, including complete leaf expansion of the U5b1d -> U5b1d1a5 subtree.">
+        <div class="kpi-card has-tip" tabindex="0" data-tip="Connected U5 subclades indexed evenly across U5a1, U5a2, U5b1, U5b2, and U5b3.">
           <span class="kpi-label">U5 Clades Mapped <span class="kpi-q" aria-hidden="true">?</span></span>
           <span class="kpi-val" id="kpi-clades">&mdash;</span>
-          <span class="kpi-sub">Complete U5b1d leaf tree</span>
+          <span class="kpi-sub">Balanced across U5a &amp; U5b</span>
         </div>
         <div class="kpi-card has-tip" tabindex="0" data-tip="Published academic ancient genomes confirmed U5 (or subclade) — capturing both women (♀) and men (♂) from Paleolithic, Mesolithic, Neolithic, and Medieval burials.">
           <span class="kpi-label">Ancient U5 Genomes <span class="kpi-q" aria-hidden="true">?</span></span>
@@ -118,10 +118,10 @@
           <span class="kpi-val" id="kpi-homeland">&mdash;</span>
           <span class="kpi-sub" id="kpi-homeland-sub">Adjusted tester share</span>
         </div>
-        <div class="kpi-card kpi-highlight has-tip" tabindex="0" data-tip="Ireland-enriched subclade U5b1d1a5 (~328 CE, defined by slow coding SNP C12123T) sitting under U5b1d1a (T742C).">
-          <span class="kpi-label">U5b1d1a5 Focus <span class="kpi-q" aria-hidden="true">?</span></span>
-          <span class="kpi-val" id="kpi-focus">&mdash;</span>
-          <span class="kpi-sub" id="kpi-focus-sub">Ireland peak (C12123T)</span>
+        <div class="kpi-card kpi-highlight has-tip" tabindex="0" data-tip="Total defining mutations across all indexed U5 subclades, flagging fast HVR and recurrent back-mutations ('!').">
+          <span class="kpi-label">Defining Variants <span class="kpi-q" aria-hidden="true">?</span></span>
+          <span class="kpi-val" id="kpi-variants">&mdash;</span>
+          <span class="kpi-sub" id="kpi-variants-sub">Coding vs. HVR &amp; &lsquo;!&rsquo;</span>
         </div>
       </div>
 
@@ -240,7 +240,7 @@
           <div class="section-head">
             <div>
               <h2>Zoomable U5 Family Tree &amp; Bottleneck Explorer</h2>
-              <p class="lead">Wedges sized by global FTDNA Mitotree testers &mdash; including complete leaf expansion of <strong>U5b1d &rarr; U5b1d1 &rarr; U5b1d1a &rarr; U5b1d1a5</strong>. Click any wedge to zoom in; click the centre to step back out.</p>
+              <p class="lead">Wedges sized by global FTDNA Mitotree testers across all five primary U5 branches (<strong>U5a1</strong>, <strong>U5a2</strong>, <strong>U5b1</strong>, <strong>U5b2</strong>, <strong>U5b3</strong>). Click any wedge to zoom in; click the centre to step back out.</p>
             </div>
             <div class="controls-inline">
               <div class="seg-control" role="group" aria-label="Tree color mode">
@@ -358,8 +358,8 @@
         <div class="panel-inner">
           <div class="section-head">
             <div>
-              <h2>Global U5 Homelands &amp; Ireland U5b1d1a5 Spotlight</h2>
-              <p class="lead">Normalized per-country prevalence (with Wilson 95% CIs) across 24 nations &mdash; showing Finland/Baltic dominance of <strong>U5a2/U5b1b</strong> alongside Ireland&rsquo;s sharp peak in <strong>U5b1d &rarr; U5b1d1a5</strong>.</p>
+              <h2>Global U5 Homelands &amp; Regional Breakdown</h2>
+              <p class="lead">Normalized per-country prevalence (with Wilson 95% CIs) across 24 nations &mdash; highlighting Finland/Baltic, Nordic, Atlantic/British Isles, Central European, and Mediterranean peaks across <strong>U5a</strong> and <strong>U5b</strong>.</p>
             </div>
             <div class="controls-inline">
               <div class="seg-control" id="geo-mode-toggle">
@@ -397,7 +397,7 @@
             </div>
           </div>
 
-          <div class="card" id="u5b1d-spotlight"></div>
+          <div class="card" id="clade-regional-spotlight"></div>
 
           <div class="card deferred-table-card">
             <div class="card-head-row">
@@ -419,25 +419,42 @@
           <div class="section-head">
             <div>
               <h2>Variant Stability &amp; Back-Mutation (<code>!</code>/<code>!!</code>) Triage</h2>
-              <p class="lead">Inspect every step on the <strong>U5 &rarr; U5b1d1a5</strong> backbone, catch fast HVR1 back-mutations like <code>C16189T!!</code> and <code>C16519T!!</code>, and verify subclades with stable Coding SNPs.</p>
+              <p class="lead">Inspect the full <strong>U5 &rarr; &lt;clade&gt;</strong> defining-mutation backbone for any indexed U5 subclade, flag recurrent HVR back-mutations (<code>!</code>/<code>!!</code>), and verify placements with slow Coding SNPs.</p>
             </div>
           </div>
 
           <div class="card">
-            <h3>Complete <code>U5 &rarr; U5b1d1a5</code> Backbone Mutation Ladder</h3>
-            <p class="small-note">Watch how <code>U5b1</code> adds fast HVR1 markers (<code>T16189C!</code>, <code>T16519C!</code>) that immediately revert via double back-mutations (<code>C16189T!!</code>, <code>C16519T!!</code>) on <code>U5b1d</code>! Trust the slow Coding markers (<code>C5437T</code> &rarr; <code>T15721C</code> &rarr; <code>G15355A</code> &rarr; <code>T742C</code> &rarr; <code>C12123T</code>).</p>
-            <div id="u5b1d-ladder"></div>
+            <div class="card-head-row" style="gap:0.75rem;flex-wrap:wrap;margin-bottom:0.45rem;">
+              <div>
+                <h3 style="margin:0;">Interactive U5 Backbone Mutation Ladder</h3>
+                <p class="small-note" id="ladder-summary" style="margin:0.2rem 0 0;">Select any indexed U5 subclade to inspect every defining mutation from root <code>U5</code> down to that branch.</p>
+              </div>
+              <div class="controls-inline" style="flex-wrap:wrap;">
+                <select id="ladder-clade-select" class="select-input" aria-label="Select U5 clade for mutation ladder"></select>
+              </div>
+            </div>
+            <div class="suite-tries" style="margin:0 0 0.7rem;" id="ladder-quick-chips">
+              <span>Jump</span>
+              <button type="button" class="example-chip ladder-chip" data-lclade="U5a1a">U5a1a</button>
+              <button type="button" class="example-chip ladder-chip" data-lclade="U5a2b">U5a2b</button>
+              <button type="button" class="example-chip ladder-chip" data-lclade="U5b1b">U5b1b</button>
+              <button type="button" class="example-chip ladder-chip" data-lclade="U5b1c">U5b1c</button>
+              <button type="button" class="example-chip ladder-chip" data-lclade="U5b2a">U5b2a</button>
+              <button type="button" class="example-chip ladder-chip" data-lclade="U5b3">U5b3</button>
+            </div>
+            <div id="backbone-ladder"></div>
           </div>
 
           <div class="card">
             <h3>Mutation Stability Lookup &amp; Recurrent Trap Checker</h3>
             <div class="controls-inline" style="margin-bottom:0.65rem;">
-              <input type="search" id="variant-search-input" class="text-input" style="max-width:300px;" placeholder="Search mutation (e.g. C16189T, T742C, C12123T)..." aria-label="Search U5 mutation" />
+              <input type="search" id="variant-search-input" class="text-input" style="max-width:300px;" placeholder="e.g. C16189T, T16192C, C150T..." aria-label="Search U5 mutation" />
               <div class="suite-tries" style="margin:0;">
-                <button type="button" class="example-chip var-chip" data-var="C16189T">C16189T!!</button>
-                <button type="button" class="example-chip var-chip" data-var="C16519T">C16519T!!</button>
-                <button type="button" class="example-chip var-chip" data-var="T742C">T742C</button>
-                <button type="button" class="example-chip var-chip" data-var="C12123T">C12123T</button>
+                <button type="button" class="example-chip var-chip" data-var="C16189T">C16189T</button>
+                <button type="button" class="example-chip var-chip" data-var="C16519T">C16519T</button>
+                <button type="button" class="example-chip var-chip" data-var="T16192C">T16192C</button>
+                <button type="button" class="example-chip var-chip" data-var="C150T">C150T</button>
+                <button type="button" class="example-chip var-chip" data-var="T3197C">T3197C</button>
                 <button type="button" class="example-chip var-chip" data-var="A5656G">A5656G</button>
               </div>
             </div>
@@ -461,7 +478,7 @@
                 <a class="btn-secondary" href="https://davrock.github.io/ireland-mtdna-atlas/" target="_blank" rel="noopener">Open Ireland mtDNA &rarr;</a>
               </div>
               <div class="companion-card">
-                <div><h4>U5 mtDNA Project (FTDNA)</h4><p>Active 5,000+ member volunteer research project coordinating U5, U5a, U5b, and U5b1d1a5 full-sequence testers.</p></div>
+                <div><h4>U5 mtDNA Project (FTDNA)</h4><p>Active 5,000+ member volunteer research project coordinating U5, U5a, and U5b full-sequence testers.</p></div>
                 <a class="btn-primary" href="https://www.familytreedna.com/groups/u-5b/about" target="_blank" rel="noopener">Join U5 mtDNA &nearr;</a>
               </div>
               <div class="companion-card">
@@ -486,7 +503,7 @@
           <div class="section-head">
             <div>
               <h2>Two-Clade U5 MRCA &amp; Divergence Calculator</h2>
-              <p class="lead">Compare any two U5 subclades (e.g. <code>U5b1d1a5</code> + <code>U5b1c</code>, <code>U5b1d</code> + <code>U5b1b</code>, <code>U5a1a</code> + <code>U5b2a</code>) for shared maternal ancestor, split date, ancient burials, and country prevalence.</p>
+              <p class="lead">Compare any two U5 subclades (e.g. <code>U5a1</code> + <code>U5b1</code>, <code>U5a1a</code> + <code>U5a2</code>, <code>U5b1b</code> + <code>U5b2a</code>) for shared maternal ancestor, split date, ancient burials, and country prevalence.</p>
             </div>
           </div>
           <div id="mrca-root"></div>

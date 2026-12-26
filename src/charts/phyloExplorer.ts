@@ -7,7 +7,7 @@ import { escapeHtml, fmtYear, type TipFn } from './ltt';
 
 type ColorMode = 'branch' | 'era' | 'bottleneck';
 
-const QUICK = ['U5', 'U5a', 'U5a1', 'U5a1a', 'U5a2', 'U5b', 'U5b1', 'U5b1b', 'U5b1c', 'U5b1d', 'U5b1d1', 'U5b1d1a', 'U5b1d1a5', 'U5b2', 'U5b2a', 'U5b3'];
+const QUICK = ['U5', 'U5a', 'U5a1', 'U5a1a', 'U5a1b', 'U5a2', 'U5a2b', 'U5b', 'U5b1', 'U5b1b', 'U5b1c', 'U5b1d', 'U5b2', 'U5b2a', 'U5b2b', 'U5b2c', 'U5b3'];
 const ERA_BINS: [number, string, string][] = [
   [-18000, '#57534e', 'Paleolithic (>18k BCE)'],
   [-10000, '#7c2d12', 'Late Ice Age (18k–10k BCE)'],
@@ -165,8 +165,8 @@ export function initPhyloExplorer(
     svg.selectAll('circle').data(pts).join('circle').attr('cx', (d) => x(d.bottleneck_yrs!)).attr('cy', (d) => y(d.global_testers)).attr('r', (d) => d.clade === focus ? 6.5 : 4).attr('fill', (d) => d.color).attr('fill-opacity', (d) => d.clade === focus ? 1 : 0.72).attr('stroke', (d) => d.clade === focus ? 'var(--ink)' : 'var(--surface)').style('cursor', 'pointer')
       .on('mousemove', (ev, d) => showTip(ev, `<strong>${escapeHtml(d.clade)}</strong><br/>Global: ${d.global_testers.toLocaleString()} · IE: ${d.ie_count}<br/>Bottleneck: ${d.bottleneck_yrs!.toLocaleString()} yrs`))
       .on('mouseleave', hideTip).on('click', (_ev, d) => zoomToClade(d.clade));
-    const labels = new Set(['U5a1', 'U5a2', 'U5b1', 'U5b2', 'U5b3', 'U5b1d', 'U5b1d1a5']);
-    svg.selectAll('text.sl').data(pts.filter((d) => labels.has(d.clade))).join('text').attr('x', (d) => x(d.bottleneck_yrs!) + 6).attr('y', (d) => y(d.global_testers) + 3).style('font-size', '9.5px').style('font-weight', '700').style('font-family', 'var(--font-mono)').style('fill', 'var(--ink)').style('pointer-events', 'none').text((d) => d.clade);
+    const labelSet = new Set(['U5a1', 'U5a2', 'U5b1', 'U5b2', 'U5b3', 'U5a1a', 'U5b1b', 'U5b2a']);
+    svg.selectAll('text.sl').data(pts.filter((d) => labelSet.has(d.clade))).join('text').attr('x', (d) => x(d.bottleneck_yrs!) + 6).attr('y', (d) => y(d.global_testers) + 3).style('font-size', '9.5px').style('font-weight', '700').style('font-family', 'var(--font-mono)').style('fill', 'var(--ink)').style('pointer-events', 'none').text((d) => d.clade);
   }
 
   function zoomToClade(cl: string): boolean {

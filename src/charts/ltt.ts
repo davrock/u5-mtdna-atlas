@@ -23,7 +23,7 @@ const U5_ACTS: U5Act[] = [
   { num: 'Act II', title: 'LGM Refugia & Bichon', range: '18k–10k BCE', start: -18000, end: -10000, accent: '#2563eb', headline: 'Glacial retreats shelter U5b1, U5b2, and U5a1', narrative: 'As the Last Glacial Maximum ended, U5b1h (<strong>Grotte du Bichon</strong>) and Magdalenian U5b2 lines expanded northward out of southwestern European refugia.' },
   { num: 'Act III', title: 'Mesolithic Golden Age', range: '10k–4500 BCE', start: -10000, end: -4500, accent: '#0f766e', headline: 'Cheddar Man, Loschbour, Killuragh & La Braña', narrative: 'Western Hunter-Gatherers carried U5 at ~80%+ frequency: <strong>Cheddar Man</strong> (U5b1), <strong>Loschbour</strong> (U5a1a), <strong>La Braña</strong> (U5b2c1), and Ireland’s <strong>Killuragh Cave KGH6</strong> (U5b2a).' },
   { num: 'Act IV', title: 'Neolithic Survival', range: '4500–2000 BCE', start: -4500, end: -2000, accent: '#d97706', headline: 'U5 persists beside Anatolian farmers & megaliths', narrative: 'Even as incoming Neolithic farmers brought H, K, J, and T, local hunter-gatherer women integrated into farming societies — visible at Ireland’s <strong>Poulnabrone</strong> (U5b1c) and <strong>Primrose Grange</strong> (U5b2c4).' },
-  { num: 'Act V', title: 'Historical Subclades', range: '2000 BCE–1600 CE', start: -2000, end: 1600, accent: '#db2777', headline: 'Fine-scale branches like Ireland-enriched U5b1d1a5', narrative: 'Long-surviving Mesolithic trunks branched into regional Iron Age and medieval twigs — including <strong>U5b1d1a</strong> (T742C, Central Europe) and <strong>U5b1d1a5</strong> (C12123T, ~328 CE, peaked in Ireland).' },
+  { num: 'Act V', title: 'Historical Subclades', range: '2000 BCE–1600 CE', start: -2000, end: 1600, accent: '#db2777', headline: 'Regional Iron Age, Migration & Medieval subclades', narrative: 'Deep Mesolithic trunks continued branching into fine-scale regional subclades across Nordic, Baltic, Central European, Atlantic, and Mediterranean populations — while full-sequence mtDNA testing reveals distinct local expansions across both <strong>U5a</strong> and <strong>U5b</strong>.' },
 ];
 
 const SERIES_KEYS = ['U5a1', 'U5a2', 'U5b1', 'U5b2', 'U5b3'];
@@ -183,8 +183,8 @@ export function initLttModule(data: U5AtlasData, showTip: TipFn, hideTip: () => 
       insightsEl.innerHTML = `
         <li><strong>Balanced Primary Split:</strong> <strong>U5a</strong> holds <strong>${mInfo.u5a_pct}%</strong> (${mInfo.u5a_testers.toLocaleString()}) and <strong>U5b</strong> holds <strong>${mInfo.u5b_pct}%</strong> (${mInfo.u5b_testers.toLocaleString()}) of all ${mInfo.u5_global_testers.toLocaleString()} U5 testers.</li>
         <li><strong>Deep Hunter-Gatherer Archive:</strong> ${mInfo.ancient_geocoded} mapped ancient U5 genomes (♀ ${mInfo.ancient_female_count} / ♂ ${mInfo.ancient_male_count}) document continuity across 30,000+ years.</li>
-        <li><strong>Ireland U5b1d1a5 Peak:</strong> While Finland leads overall U5 (${mInfo.top_homeland_pct}%), Ireland peaks sharply in <code>U5b1d</code> (${mInfo.u5b1d_ie_testers}/${mInfo.u5b1d_testers}) and <code>U5b1d1a5</code> (${mInfo.u5b1d1a5_ie_testers}/${mInfo.u5b1d1a5_testers}).</li>
-        <li><strong>Watch Back-Mutations:</strong> On <code>U5b1d</code>, fast HVR1 positions 16189 &amp; 16519 flip backward (<code>!!</code>) — always verify with Coding SNPs in Tab 5.</li>`;
+        <li><strong>Regional Diversity Across Europe:</strong> <strong>${escapeHtml(mInfo.top_homeland)}</strong> leads overall U5 prevalence (${mInfo.top_homeland_pct}%), while distinct subclades peak across Nordic, Baltic, Atlantic/British Isles, Central European, and Mediterranean populations.</li>
+        <li><strong>Watch Back-Mutations:</strong> Fast HVR1/HVR2 positions (such as 16189, 16519, and 150) flip recurrently across unrelated branches (<code>!</code>/<code>!!</code>) — inspect any clade&rsquo;s full Coding vs. HVR mutation ladder in Tab 5.</li>`;
     }
   }
 

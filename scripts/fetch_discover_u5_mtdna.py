@@ -1,17 +1,16 @@
 #!/usr/bin/env python3
 """
-Deep U5 & U5b1d1a5 Mitotree fetcher for FTDNA Discover:
+Deep U5 Mitotree fetcher for FTDNA Discover:
   https://discover.familytreedna.com/resources/mtdna/<CLADE>.json
 
 Design:
-- Reuses all 465+ cached JSONs seeded from ireland-mtdna-atlas at zero network cost.
-- Guarantees 100% complete leaf expansion of the entire U5b1d branch (U5b1d -> U5b1d1/U5b1d2 ->
-  U5b1d1a'f/b/c'g/h -> U5b1d1a -> U5b1d1a2..U5b1d1a10 + any newly discovered children).
-- Also expands major U5 subclades (U5a1, U5a1a, U5a1b, U5a2, U5b1, U5b1b, U5b1c, U5b2, U5b2a,
-  U5b2b, U5b2c, U5b3) prioritized by testers_total, capped at MAX_NEW_NETWORK_FETCHES = 135.
+- Reuses all cached JSONs in raw_cache/discover/ at zero network cost.
+- Expands all five primary U5 branches (U5a1, U5a2, U5b1, U5b2, U5b3) uniformly
+  using branch-balanced, tester-count-prioritized expansion — zero personal subclade bias.
 - Polite 1.1s pacing with 30/60/90s backoff on 429; aborts after 4 consec 429s.
 - Harvests ALL unique non-archaic U5 ancient genomes across every cached JSON file.
 """
+import collections
 import hashlib
 import heapq
 import json
@@ -32,30 +31,29 @@ os.makedirs(CACHE_DIR, exist_ok=True)
 CTX = ssl.create_default_context()
 UA = {"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) U5-MTDNA-Atlas/1.0"}
 DELAY_SEC = 1.1
-MAX_NEW_NETWORK_FETCHES = 135
-
-PRIORITY_U5B1D = [
-    "U5b1d", "U5b1d1", "U5b1d2",
-    "U5b1d1a'f", "U5b1d1b", "U5b1d1c'g", "U5b1d1h",
-    "U5b1d1a", "U5b1d1f",
-    "U5b1d1a2", "U5b1d1a3", "U5b1d1a4^", "U5b1d1a5", "U5b1d1a6",
-    "U5b1d1a7", "U5b1d1a8^", "U5b1d1a9", "U5b1d1a10",
-]
+MAX_NEW_NETWORK_FETCHES = 220
 
 SEED_U5 = [
     "U5", "U5a'b", "U5a", "U5b^", "U5b", "U5b1'2'3",
     "U5a1", "U5a2", "U5b1", "U5b2", "U5b3",
     "U5a1a", "U5a1b", "U5a1c", "U5a1d", "U5a1e", "U5a1f", "U5a1g", "U5a1h'w", "U5a1i'n'v",
     "U5a2b", "U5a2c", "U5a2d", "U5a2g", "U5a2k", "U5a2a'f'i'j'l", "U5a2e'h'm",
-    "U5b1b", "U5b1c", "U5b1c1", "U5b1c1a", "U5b1c1a2", "U5b1h",
+    "U5b1b", "U5b1c", "U5b1c1", "U5b1c1a", "U5b1c1a2", "U5b1d", "U5b1h",
     "U5b2a", "U5b2b", "U5b2c", "U5b2c1", "U5b2c4", "U5b2d", "U5b2e",
 ]
 
 EXPAND_ALWAYS = {
     "U5", "U5a'b", "U5a", "U5b^", "U5b", "U5b1'2'3",
-    "U5a1", "U5a1a", "U5a1b", "U5a2",
-    "U5b1", "U5b1b", "U5b1c", "U5b2", "U5b2a", "U5b2b", "U5b2c", "U5b3",
+    "U5a1", "U5a1a", "U5a1b", "U5a2", "U5a2b", "U5a2c", "U5a2d", "U5a2a'f'i'j'l",
+    "U5b1", "U5b1b", "U5b1c", "U5b1d", "U5b2", "U5b2a", "U5b2b", "U5b2c", "U5b3",
 }
+
+
+def primary_branch(name: str) -> str:
+    for prefix in ("U5a1", "U5a2", "U5b1", "U5b2", "U5b3"):
+        if name.startswith(prefix):
+            return prefix
+    return "U5*"
 
 
 def safe_filename(clade: str) -> str:
@@ -169,11 +167,8 @@ def main():
             seq += 1
             heapq.heappush(heap, (-priority, seq, clade))
 
-    # Highest priority: full U5b1d subtree
-    for c in PRIORITY_U5B1D:
-        enqueue(c, 900000)
     for c in SEED_U5:
-        enqueue(c, 500000)
+        enqueue(c, 900000)
 
     # Also enqueue any U5*.json already sitting in cache
     for fn in sorted(os.listdir(CACHE_DIR)):
@@ -190,6 +185,7 @@ def main():
     missing = []
     cached_cnt = 0
     fetched_cnt = 0
+    branch_net = collections.Counter()
     consec_429 = [0]
     budget = [MAX_NEW_NETWORK_FETCHES]
 
@@ -204,6 +200,8 @@ def main():
             cached_cnt += 1
         elif data is not None or budget[0] >= 0:
             fetched_cnt += 1
+            if data is not None:
+                branch_net[primary_branch(clade_name)] += 1
         if data is None:
             missing.append(clade_name)
             continue
@@ -216,22 +214,30 @@ def main():
 
         tot_t = total_testers(data)
         children = (data.get("descendants") or {}).get("children") or []
-        if clade_name.startswith("U5b1d"):
-            for ch in children:
-                enqueue(ch, 880000 + tot_t)
-        elif clade_name in EXPAND_ALWAYS or tot_t >= 120:
+        if clade_name in EXPAND_ALWAYS and len(children) <= 25:
             for ch in children:
                 if ch not in seen:
                     ch_cached = os.path.exists(os.path.join(CACHE_DIR, f"{safe_filename(ch)}.json"))
                     if ch_cached:
                         enqueue(ch, 300000 + tot_t)
                     elif budget[0] > 0:
-                        enqueue(ch, tot_t)
+                        enqueue(ch, 600000 + tot_t)
+        elif clade_name in EXPAND_ALWAYS or tot_t >= 80:
+            enqueued_new = 0
+            for ch in children:
+                if ch not in seen:
+                    ch_cached = os.path.exists(os.path.join(CACHE_DIR, f"{safe_filename(ch)}.json"))
+                    if ch_cached:
+                        enqueue(ch, 300000 + tot_t)
+                    elif budget[0] > 0 and enqueued_new < 20:
+                        prio = int((tot_t * 100) / (1 + branch_net[primary_branch(ch)]))
+                        enqueue(ch, prio)
+                        enqueued_new += 1
 
         if not was_cached and (fetched_cnt % 20 == 0):
             print(
                 f"  progress: {len(clades)} U5 clades ({fetched_cnt} net, {cached_cnt} cached), "
-                f"budget left={budget[0]}, queue={len(heap)} ({time.time() - t0:.1f}s)",
+                f"budget left={budget[0]}, queue={len(heap)}, by_branch={dict(sorted(branch_net.items()))} ({time.time() - t0:.1f}s)",
                 flush=True,
             )
 
@@ -360,6 +366,7 @@ def main():
         f"  Tree: {tree_name} (v{version_str})\n"
         f"  Connected U5 clades: {len(nodes)} ({summary['expanded_count']} expanded, {len(missing)} 404/skipped)\n"
         f"  Network fetched: {fetched_cnt}, cached: {cached_cnt}, budget remaining: {budget[0]}\n"
+        f"  New fetches by primary branch: {dict(sorted(branch_net.items()))}\n"
         f"  Unique U5 ancient samples: {len(ancient_map)}\n"
         f"  Output: {OUT_PATH} ({os.path.getsize(OUT_PATH):,} bytes)",
         flush=True,

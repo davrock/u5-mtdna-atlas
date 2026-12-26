@@ -1,18 +1,56 @@
 import type { LookupClade, U5AtlasData } from '../types';
+import { cladeSlug, orientRootFirst } from '../utils/lineage';
 import { escapeHtml, fmtYear } from './ltt';
 
 type TrapFilter = 'all' | 'coding' | 'hvr';
 
 export function initVariantTriage(data: U5AtlasData, onZoom: (c: string) => void) {
-  const ladderEl = document.getElementById('u5b1d-ladder');
+  const ladderEl = document.getElementById('backbone-ladder');
+  const ladderSel = document.getElementById('ladder-clade-select') as HTMLSelectElement | null;
+  const ladderSummary = document.getElementById('ladder-summary');
   const barsEl = document.getElementById('var-stats-bars');
   const trapsEl = document.getElementById('var-traps-table');
   const input = document.getElementById('variant-search-input') as HTMLInputElement | null;
   const out = document.getElementById('variant-search-results');
 
-  if (ladderEl) {
-    ladderEl.innerHTML = `<div class="table-scroll"><table class="data-table"><thead><tr><th>Clade</th><th>Global / IE</th><th>Formed &rarr; TMRCA</th><th>Defining Mutations</th></tr></thead><tbody>${data.u5b1d_ladder.map((st) => `<tr>
-      <td><button type="button" class="clade-link-btn" data-lz="${escapeHtml(st.clade)}">${escapeHtml(st.clade)}</button></td>
+  const byClade = new Map(data.lookup.map((c) => [c.clade, c]));
+  const sortedClades = [...data.lookup].sort((a, b) => b.global_testers - a.global_testers || a.clade.localeCompare(b.clade));
+  const defaultLadder = byClade.has('U5b1b') ? 'U5b1b' : (sortedClades[0]?.clade ?? 'U5');
+
+  if (ladderSel) {
+    ladderSel.innerHTML = sortedClades
+      .map((c) => `<option value="${escapeHtml(c.clade)}">${escapeHtml(c.clade)} (${c.global_testers.toLocaleString()})</option>`)
+      .join('');
+    ladderSel.value = defaultLadder;
+  }
+
+  function renderLadder(cladeName: string) {
+    if (!ladderEl) return;
+    const target = byClade.get(cladeName) ?? byClade.get(defaultLadder);
+    if (!target) return;
+    if (ladderSel && ladderSel.value !== target.clade) ladderSel.value = target.clade;
+    document.querySelectorAll<HTMLButtonElement>('.ladder-chip[data-lclade]').forEach((b) => {
+      b.classList.toggle('active', b.dataset.lclade === target.clade);
+    });
+    const chain = orientRootFirst(target.ancestors, target.clade)
+      .map((name) => byClade.get(name))
+      .filter((c): c is LookupClade => Boolean(c));
+
+    let codingOwn = 0;
+    let warnOwn = 0;
+    for (const st of chain) {
+      for (const v of st.own_variants) {
+        const isBack = Boolean(v.is_back_mutation || v.name.includes('!'));
+        const isFast = v.rate_class.toLowerCase() === 'fast' || v.region.toLowerCase().startsWith('hvr');
+        if (isBack || isFast) warnOwn += 1;
+        else if (v.region.toLowerCase() === 'coding') codingOwn += 1;
+      }
+    }
+    if (ladderSummary) {
+      ladderSummary.innerHTML = `${chain.length} ${chain.length === 1 ? 'step' : 'steps'} from <code>U5</code> &rarr; <code>${escapeHtml(target.clade)}</code> &middot; <strong>${codingOwn}</strong> slow Coding SNPs &middot; <strong>${warnOwn}</strong> fast HVR / back-mutations (&lsquo;!&rsquo;)`;
+    }
+    ladderEl.innerHTML = `<div class="table-scroll"><table class="data-table"><thead><tr><th>Clade</th><th>Global / IE</th><th>Formed &rarr; TMRCA</th><th>Defining Mutations</th></tr></thead><tbody>${chain.map((st) => `<tr>
+      <td style="white-space:nowrap;"><button type="button" class="clade-link-btn" data-lz="${escapeHtml(st.clade)}">${escapeHtml(st.clade)}</button> <a href="./clade/${encodeURIComponent(cladeSlug(st.clade))}/" class="muted" style="font-size:0.72rem;" title="Open ${escapeHtml(st.clade)} clade page">&rarr;</a></td>
       <td>${st.global_testers.toLocaleString()} / <strong>${st.ie_count}</strong></td>
       <td>${fmtYear(st.formed_mean)} &rarr; ${fmtYear(st.tmrca_mean)}</td>
       <td><div style="display:flex;flex-wrap:wrap;gap:0.3rem;">${st.own_variants.length ? st.own_variants.map((v) => {
@@ -23,6 +61,12 @@ export function initVariantTriage(data: U5AtlasData, onZoom: (c: string) => void
     </tr>`).join('')}</tbody></table></div>`;
     ladderEl.querySelectorAll<HTMLButtonElement>('[data-lz]').forEach((b) => { b.onclick = () => onZoom(b.dataset.lz!); });
   }
+
+  ladderSel?.addEventListener('change', () => renderLadder(ladderSel.value));
+  document.querySelectorAll<HTMLButtonElement>('.ladder-chip[data-lclade]').forEach((b) => {
+    b.onclick = () => { if (b.dataset.lclade) renderLadder(b.dataset.lclade); };
+  });
+  renderLadder(defaultLadder);
 
   if (barsEl) {
     const vs = data.variant_stats;
@@ -90,7 +134,7 @@ export function initVariantTriage(data: U5AtlasData, onZoom: (c: string) => void
     const hits: { clade: string; gt: number; v: LookupClade['own_variants'][number] }[] = [];
     for (const c of data.lookup) for (const v of c.own_variants) if (v.name.toUpperCase().includes(q)) hits.push({ clade: c.clade, gt: c.global_testers, v });
     hits.sort((a, b) => b.gt - a.gt);
-    if (!hits.length) { out.innerHTML = `<p class="small-note" style="margin:0;">No U5 mutation matching <code>${escapeHtml(q)}</code> found. Try <code>C16189T</code>, <code>T742C</code>, or <code>C12123T</code>.</p>`; return; }
+    if (!hits.length) { out.innerHTML = `<p class="small-note" style="margin:0;">No U5 mutation matching <code>${escapeHtml(q)}</code> found. Try <code>C16189T</code>, <code>T16192C</code>, <code>C150T</code>, or <code>T3197C</code>.</p>`; return; }
     out.innerHTML = hits.slice(0, 14).map((h) => {
       const isBack = Boolean(h.v.is_back_mutation || h.v.name.includes('!'));
       const isFast = h.v.rate_class.toLowerCase() === 'fast' || h.v.region.toLowerCase().startsWith('hvr');

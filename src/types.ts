@@ -10,10 +10,6 @@ export interface MetaInfo {
   u5b_pct: number;
   u5_ie_testers: number;
   u5_ie_pct: number;
-  u5b1d_testers: number;
-  u5b1d_ie_testers: number;
-  u5b1d1a5_testers: number;
-  u5b1d1a5_ie_testers: number;
   clades_mapped: number;
   ancient_total: number;
   ancient_geocoded: number;
@@ -136,17 +132,6 @@ export interface VariantInfo {
   is_back_mutation?: boolean;
 }
 
-export interface LadderStep {
-  clade: string;
-  label: string;
-  global_testers: number;
-  ie_count: number;
-  formed_mean: number | null;
-  tmrca_mean: number | null;
-  own_variants: VariantInfo[];
-  children_count: number;
-}
-
 export interface RecurrentTrap {
   variant: string;
   clade_count: number;
@@ -207,7 +192,6 @@ export interface U5AtlasData {
     geocoded: AncientSample[];
     pending_coords: AncientSample[];
   };
-  u5b1d_ladder: LadderStep[];
   variant_stats: VariantStats;
   lookup: LookupClade[];
 }

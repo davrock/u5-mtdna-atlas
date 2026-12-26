@@ -16,7 +16,7 @@ export function initGeoExplorer(
   const biasEl = document.getElementById('u5-bias-chart');
   const selEl = document.getElementById('geo-clade-select') as HTMLSelectElement | null;
   const diaChk = document.getElementById('geo-include-diaspora') as HTMLInputElement | null;
-  const spotEl = document.getElementById('u5b1d-spotlight');
+  const spotEl = document.getElementById('clade-regional-spotlight');
   const matrixEl = document.getElementById('u5-branches-table');
   const lookupSet = new Set(data.lookup.map((c) => c.clade));
 
@@ -24,16 +24,20 @@ export function initGeoExplorer(
   let selClade = 'U5';
   let barSvg: SVGSVGElement | null = null;
 
+  const restClades = data.lookup
+    .filter((c) => c.countries.some((r) => r.count > 0))
+    .sort((a, b) => b.global_testers - a.global_testers)
+    .map((c) => c.clade);
   const selectableClades = [
     ...data.heatmap.clades,
     ...data.branches.map((b) => b.clade),
-    ...data.u5b1d_ladder.map((s) => s.clade),
+    ...restClades,
   ].filter((c, i, a) => a.indexOf(c) === i && lookupSet.has(c));
 
   if (selEl) {
     selEl.innerHTML = selectableClades.map((c) => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
     selEl.value = selClade;
-    selEl.onchange = () => { selClade = selEl.value; renderHeatmap(); renderBars(); };
+    selEl.onchange = () => { selClade = selEl.value; renderHeatmap(); renderBars(); renderSpotlight(); };
   }
 
   function selectClade(cl: string) {
@@ -42,6 +46,7 @@ export function initGeoExplorer(
     if (selEl) selEl.value = cl;
     renderHeatmap();
     renderBars();
+    renderSpotlight();
   }
 
   function renderHeatmap() {
@@ -151,41 +156,57 @@ export function initGeoExplorer(
 
   function renderSpotlight() {
     if (!spotEl) return;
-    const steps = ['U5b1d', 'U5b1d1', 'U5b1d1a', 'U5b1d1a5']
-      .map((name) => data.lookup.find((c) => c.clade === name))
-      .filter((c): c is NonNullable<typeof c> => Boolean(c));
-    if (!steps.length) return;
-    const u5Baseline = data.meta.u5_global_testers > 0 ? (data.meta.u5_ie_testers / data.meta.u5_global_testers) * 100 : 4.2;
-    const cardsHtml = steps.map((c) => {
-      const iePct = c.global_testers > 0 ? (c.ie_count / c.global_testers) * 100 : 0;
-      const mult = u5Baseline > 0 ? (iePct / u5Baseline).toFixed(1) : '—';
-      const coding = c.own_variants.filter((v) => v.region.toLowerCase() === 'coding').map((v) => v.name);
-      const isPeak = c.clade === 'U5b1d1a5';
-      return `<div class="spotlight-step${isPeak ? ' is-peak' : ''}">
-        <div class="spotlight-step-top">
-          <button type="button" class="clade-link-btn" data-spot-clade="${escapeHtml(c.clade)}">${escapeHtml(c.clade)}</button>
-          <strong>${iePct.toFixed(1)}% IE</strong>
-        </div>
-        <div class="spotlight-step-meta">${c.ie_count} / ${c.global_testers.toLocaleString()} kits (${mult}&times; U5 base)</div>
-        <div class="spotlight-step-meta">TMRCA ${fmtYear(c.tmrca_mean)}${coding.length ? ` · <code>${escapeHtml(coding.join(', '))}</code>` : ''}</div>
-      </div>`;
-    }).join('');
+    const node = data.lookup.find((c) => c.clade === selClade) ?? data.lookup.find((c) => c.clade === 'U5');
+    if (!node) return;
+    const homelands = node.countries
+      .filter((r) => !r.is_diaspora && r.count > 0 && r.prevalence_pct !== null)
+      .sort((a, b) => (b.prevalence_pct ?? 0) - (a.prevalence_pct ?? 0));
+    const u5Node = data.lookup.find((c) => c.clade === 'U5');
+    const u5PrevByCountry = new Map((u5Node?.countries ?? []).map((r) => [r.country, r.prevalence_pct ?? 0]));
+    const top4 = homelands.slice(0, 4);
+    const top1 = top4[0] ?? null;
+    const topLiving = [...homelands]
+      .filter((r) => (r.est_living_carriers ?? 0) > 0)
+      .sort((a, b) => (b.est_living_carriers ?? 0) - (a.est_living_carriers ?? 0))[0] ?? null;
+    const clShareOfU5 = data.meta.u5_global_testers > 0 ? (node.global_testers / data.meta.u5_global_testers) * 100 : 0;
+
+    const cardsHtml = top4.length
+      ? top4.map((r, idx) => {
+          const prev = r.prevalence_pct ?? 0;
+          const u5Base = u5PrevByCountry.get(r.country) ?? 0;
+          const mult = node.clade !== 'U5' && u5Base > 0 && clShareOfU5 > 0 ? ((prev / u5Base) / (clShareOfU5 / 100)).toFixed(1) : null;
+          const denStr = r.denominator ? ` / ${r.denominator.toLocaleString()}` : '';
+          const livStr = r.est_living_carriers ? `~${Math.round(r.est_living_carriers).toLocaleString()} est. living (1.0&times;)` : '';
+          return `<div class="spotlight-step${idx === 0 ? ' is-peak' : ''}">
+            <div class="spotlight-step-top">
+              <strong>${escapeHtml(r.country)}</strong>
+              <strong>${prev >= 1 ? prev.toFixed(2) : prev.toFixed(3)}%</strong>
+            </div>
+            <div class="spotlight-step-meta">${r.count.toLocaleString()}${denStr} kits${mult ? ` (${mult}&times; U5 base)` : ''}</div>
+            <div class="spotlight-step-meta">${livStr || (r.ci95_low !== null && r.ci95_high !== null ? `95% CI: ${r.ci95_low.toFixed(2)}–${r.ci95_high.toFixed(2)}%` : '&nbsp;')}</div>
+          </div>`;
+        }).join('')
+      : `<p class="small-note" style="margin:0;">No non-diaspora homeland counts above zero for <code>${escapeHtml(node.clade)}</code> in this snapshot.</p>`;
+
+    const summary = top1
+      ? `Top homeland: <strong>${escapeHtml(top1.country)}</strong> (${(top1.prevalence_pct ?? 0).toFixed(2)}% adjusted share${top1.ci95_low !== null && top1.ci95_high !== null ? `, 95% CI ${top1.ci95_low.toFixed(2)}–${top1.ci95_high.toFixed(2)}%` : ''}) · <strong>${node.global_testers.toLocaleString()}</strong> global testers${topLiving ? ` · Largest 1.0&times; pool: <strong>${escapeHtml(topLiving.country)}</strong> (~${Math.round(topLiving.est_living_carriers! / 1000).toLocaleString()}k)` : ''}.`
+      : `${node.global_testers.toLocaleString()} global testers · TMRCA ${fmtYear(node.tmrca_mean)}.`;
+
     spotEl.innerHTML = `
-      <div class="card-head-row">
+      <div class="card-head-row" style="gap:0.75rem;flex-wrap:wrap;">
         <div>
-          <h3 style="margin:0;">Ireland Enrichment Jump: <code>U5b1d</code> &rarr; <code>U5b1d1</code> &rarr; <code>U5b1d1a</code> (<code>T742C</code>) &rarr; <code>U5b1d1a5</code> (<code>C12123T</code>)</h3>
-          <p class="small-note" style="margin:0.2rem 0 0;">While Finland leads overall U5 (${data.meta.top_homeland_pct}%), Ireland-EKA share jumps from ~${u5Baseline.toFixed(1)}% across U5 up to <strong>37.5%</strong> in leaf clade <code>U5b1d1a5</code> (~328 CE).</p>
+          <h3 style="margin:0;">Regional Homeland Spotlight: <code>${escapeHtml(node.clade)}</code></h3>
+          <p class="small-note" style="margin:0.2rem 0 0;">${summary}</p>
         </div>
         <div style="display:flex;gap:0.4rem;flex-wrap:wrap;">
-          <a class="btn-secondary" href="./clade/U5b1d1a5/" style="padding:0.32rem 0.65rem;font-size:0.78rem;">U5b1d1a5 Page</a>
-          <button type="button" class="btn-primary" id="spot-zoom" style="padding:0.35rem 0.72rem;font-size:0.78rem;">Zoom to U5b1d1a5</button>
+          <a class="btn-secondary" href="./clade/${encodeURIComponent(cladeSlug(node.clade))}/" style="padding:0.32rem 0.65rem;font-size:0.78rem;">${escapeHtml(node.clade)} Page</a>
+          <button type="button" class="btn-primary" id="spot-zoom" style="padding:0.35rem 0.72rem;font-size:0.78rem;">Zoom in Tree</button>
+          ${onCompare ? `<button type="button" class="btn-secondary" id="spot-compare" style="padding:0.32rem 0.65rem;font-size:0.78rem;">Compare MRCA</button>` : ''}
         </div>
       </div>
       <div class="spotlight-ladder">${cardsHtml}</div>`;
-    spotEl.querySelector('#spot-zoom')?.addEventListener('click', () => onZoom('U5b1d1a5'));
-    spotEl.querySelectorAll<HTMLButtonElement>('[data-spot-clade]').forEach((b) => {
-      b.addEventListener('click', () => selectClade(b.dataset.spotClade!));
-    });
+    spotEl.querySelector('#spot-zoom')?.addEventListener('click', () => onZoom(node.clade));
+    spotEl.querySelector('#spot-compare')?.addEventListener('click', () => onCompare?.(node.clade));
   }
 
   document.querySelectorAll<HTMLButtonElement>('#geo-mode-toggle .seg-btn').forEach((b) => {

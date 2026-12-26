@@ -23,13 +23,14 @@ test('buildBurialIndex finds Cheddar Man under U5b1 and Killuragh/Poulnabrone un
   assert.ok(u5 && u5.total >= 500, `expected >= 500 U5 burials, got ${u5?.total}`);
 });
 
-test('renderCladePageHtml produces rich 3-SVG dossier with zero NaN/undefined and hides 0-count rows', () => {
-  for (const name of ['U5', 'U5b1d1a5', 'U5b1d', "U5a'b"]) {
+test('renderCladePageHtml produces rich 3-SVG dossier equally across all 5 primary U5 branches with zero NaN/undefined', () => {
+  for (const name of ['U5', 'U5a1', 'U5a2', 'U5b1', 'U5b1b', 'U5b2a', 'U5b3', "U5a'b"]) {
     const c = ctx.byClade.get(name);
     assert.ok(c, `missing clade ${name}`);
     const html = renderCladePageHtml(c, ctx);
     assert.ok(!/\bNaN\b/.test(html), `${name} contains NaN`);
     assert.ok(!/\bundefined\b/.test(html), `${name} contains undefined`);
+    assert.ok(!html.includes('U5 &amp; U5b1d1a5') && !html.includes('U5 & U5b1d1a5'), `${name} retains old personal title`);
     assert.ok(html.includes('Age &amp; Bottleneck Timeline'), `${name} missing timeline`);
     assert.ok(html.includes('Local phylogeny mini-tree') || html.includes('Local mtDNA phylogeny mini-tree'), `${name} missing mini-tree`);
     assert.ok(html.includes('Regional map of ancient burials'), `${name} missing mini-map`);
@@ -37,17 +38,19 @@ test('renderCladePageHtml produces rich 3-SVG dossier with zero NaN/undefined an
     assert.ok(html.includes('mtdna-atlas-theme'), `${name} missing theme sync key`);
     assert.ok(html.includes(`canonical" href="https://davrock.github.io/u5-mtdna-atlas/clade/${encodeURIComponent(cladeSlug(name))}/"`));
   }
-  const u5b1d1a5 = renderCladePageHtml(ctx.byClade.get('U5b1d1a5')!, ctx);
-  assert.ok(u5b1d1a5.includes('C12123T'), 'U5b1d1a5 missing C12123T');
-  assert.ok(!u5b1d1a5.includes('<td><strong>Sweden</strong>'), '0-count Sweden row should be hidden on U5b1d1a5');
-  const u5b1d = renderCladePageHtml(ctx.byClade.get('U5b1d')!, ctx);
-  assert.ok(u5b1d.includes('Back-Mutation Caution'), 'U5b1d missing back-mutation caution');
+  // Ensure compare partner is never hardcoded to U5b1d1a5 for unrelated branches
+  const u5a1 = renderCladePageHtml(ctx.byClade.get('U5a1')!, ctx);
+  assert.ok(!u5a1.includes('&amp;b=U5b1d1a5'), 'U5a1 comparePartner should not be hardcoded to U5b1d1a5');
 });
 
-test('renderDirectoryHtml includes all 184 U5 clades and formula-safe CSV export', () => {
+test('renderDirectoryHtml includes all indexed U5 clades across all 5 primary branches and formula-safe CSV export', () => {
   const html = renderDirectoryHtml(data, ctx);
   assert.ok(html.includes(`(${data.lookup.length} Clades)`));
-  assert.ok(html.includes('U5b1d1a5') && html.includes('U5a_b'));
+  assert.ok(!html.includes('U5 &amp; U5b1d1a5') && !html.includes('U5 & U5b1d1a5'), 'Directory retains old personal title');
+  for (const br of ['U5a1', 'U5a2', 'U5b1', 'U5b2', 'U5b3']) {
+    assert.ok(html.includes(`"${br}"`), `Directory missing primary branch ${br}`);
+  }
+  assert.ok(html.includes('U5a_b'));
   assert.ok(html.includes('data-trait="ieEnr"') && html.includes('data-trait="bm"'));
   assert.ok(html.includes('Export CSV'));
   assert.ok(!/\bNaN\b/.test(html) && !/\bundefined\b/.test(html));

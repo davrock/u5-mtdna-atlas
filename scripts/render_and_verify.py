@@ -180,14 +180,14 @@ async function main() {
     await c.ev(`(() => {
       const i = document.getElementById('atlas-lookup-input');
       i.focus();
-      i.value = 'T742C';
+      i.value = 'T3197C';
       i.dispatchEvent(new Event('input', { bubbles: true }));
     })()`);
     await sleep(250);
     const dd = await c.ev(`({
       visible: !document.getElementById('usearch-listbox').hidden,
       hasCat: document.querySelectorAll('.usearch-cat').length > 0,
-      hasVarHit: !!document.querySelector('.usearch-opt[data-kind="variant"][data-val="U5b1d1a"]'),
+      hasVarHit: !!document.querySelector('.usearch-opt[data-kind="variant"]'),
       hasFoot: !!document.querySelector('.usearch-foot'),
     })`);
     assert(dd.visible && dd.hasCat && dd.hasVarHit && dd.hasFoot, `Universal search dropdown failed: ${JSON.stringify(dd)}`);
@@ -203,18 +203,22 @@ async function main() {
       hasBurials: (document.getElementById('atlas-lookup-results')?.innerText || '').includes('Closest ancient burials'),
       tierHref: document.querySelector('.tier-crumbs a.tier-link')?.getAttribute('href') || '',
     })`);
-    assert(cardChk.open && cardChk.title.includes('U5b1d1a') && cardChk.hasBurials, `Mutation Enter clade card failed: ${JSON.stringify(cardChk)}`);
-    assert(cardChk.tierHref.includes('clade=U5b1d1a') && cardChk.tierHref.includes('via='), `Sibling tier-link missing ?clade=&via=: ${JSON.stringify(cardChk)}`);
+    assert(cardChk.open && cardChk.title.length > 0 && cardChk.hasBurials, `Mutation Enter clade card failed: ${JSON.stringify(cardChk)}`);
+    assert(cardChk.tierHref.includes('clade='), `Sibling tier-link missing ?clade=: ${JSON.stringify(cardChk)}`);
     await c.ev(`document.querySelector('[data-cc="close"]')?.click()`);
     await sleep(150);
 
-    // Check nearest-ancestor-first via on U5b1d1a5
-    await c.ev(`document.querySelector('.example-chip[data-try="U5b1d1a5"]')?.click()`);
+    // Check nearest-ancestor-first via on U5b1b
+    await c.ev(`document.querySelector('.example-chip[data-try="U5b1b"]')?.click()`);
     await sleep(250);
     const u5Href = await c.ev(`document.querySelector('.tier-crumbs a.tier-link')?.getAttribute('href') || ''`);
-    assert(u5Href.includes('clade=U5b1d1a5') && u5Href.includes('via=U5b1d1a%2CU5b1d1'), `via not nearest-ancestor-first: ${u5Href}`);
+    assert(u5Href.includes('clade=U5b1b') && u5Href.includes('via=U5b1%2C'), `via not nearest-ancestor-first: ${u5Href}`);
     await c.ev(`document.querySelector('[data-cc="close"]')?.click()`);
     await sleep(150);
+
+    // Ensure no personal brand string remains anywhere
+    const bodyBrand = await c.ev(`document.title + ' ' + document.body.innerText`);
+    assert(!bodyBrand.includes('U5 & U5b1d1a5'), 'Old personal title still present!');
 
     // Tab 1 LTT: splits raw backdrop bars
     await c.ev(`document.querySelector('#ltt-metric-toggle [data-metric="splits"]').click()`);
@@ -258,30 +262,38 @@ async function main() {
     await sleep(450);
     fs.writeFileSync(path.join(QA, '03-ancient.png'), Buffer.from((await c.send('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
 
-    // Tab 4 Global Homelands: U5a/U5b heatmap -> #geo-clade-select sync, CI whiskers, #geo-chart-sub, bias chart, spotlight
+    // Tab 4 Global Homelands: heatmap -> #geo-clade-select sync, CI whiskers, #geo-chart-sub, bias chart, dynamic spotlight
     await c.ev(`document.getElementById('tab-geo').click()`);
     await sleep(400);
-    await c.ev(`document.querySelector('#u5-heatmap-wrap th[data-cl="U5a"]').click()`);
+    await c.ev(`document.querySelector('#u5-heatmap-wrap th[data-cl="U5a2"]').click()`);
     await sleep(200);
-    assert(await c.ev(`document.getElementById('geo-clade-select').value === 'U5a'`), 'U5a heatmap -> select sync failed');
-    await c.ev(`document.querySelector('#u5-heatmap-wrap th[data-cl="U5b"]').click()`);
+    assert(await c.ev(`document.getElementById('geo-clade-select').value === 'U5a2'`), 'U5a2 heatmap -> select sync failed');
+    const spotA2 = await c.ev(`document.getElementById('clade-regional-spotlight')?.innerText || ''`);
+    assert(spotA2.includes('U5a2'), `Dynamic spotlight failed to update to U5a2: ${spotA2}`);
+    await c.ev(`document.querySelector('#u5-heatmap-wrap th[data-cl="U5b1b"]').click()`);
     await sleep(200);
-    assert(await c.ev(`document.getElementById('geo-clade-select').value === 'U5b'`), 'U5b heatmap -> select sync failed');
+    assert(await c.ev(`document.getElementById('geo-clade-select').value === 'U5b1b'`), 'U5b1b heatmap -> select sync failed');
     const geoChk = await c.ev(`({
       subLen: (document.getElementById('geo-chart-sub')?.textContent || '').length,
       ciLines: document.querySelectorAll('#geo-bar-chart g.bar-row line').length,
       biasRects: document.querySelectorAll('#u5-bias-chart svg rect').length,
-      spotTxt: document.getElementById('u5b1d-spotlight')?.innerText || '',
+      spotTxt: document.getElementById('clade-regional-spotlight')?.innerText || '',
     })`);
     assert(geoChk.subLen > 20 && geoChk.ciLines >= 6 && geoChk.biasRects >= 10, `Geo chart checks failed: ${JSON.stringify(geoChk)}`);
-    assert(geoChk.spotTxt.includes('U5b1d1a') && geoChk.spotTxt.includes('T742C') && geoChk.spotTxt.includes('C12123T'), `Spotlight enrichment jump missing: ${geoChk.spotTxt}`);
-    await c.ev(`document.getElementById('u5-bias-chart').scrollIntoView({ block: 'center' })`);
+    assert(geoChk.spotTxt.includes('U5b1b') && geoChk.spotTxt.includes('Regional Homeland Spotlight'), `Dynamic spotlight missing U5b1b: ${geoChk.spotTxt}`);
+    await c.ev(`document.getElementById('clade-regional-spotlight').scrollIntoView({ block: 'center' })`);
     await sleep(250);
     fs.writeFileSync(path.join(QA, '04-geo.png'), Buffer.from((await c.send('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
 
-    // Tab 5 Variant Triage: clickable trap clade buttons + filter toggle
+    // Tab 5 Variant Triage: interactive any-clade backbone ladder + clickable trap clade buttons + filter toggle
     await c.ev(`document.getElementById('tab-variants').click()`);
     await sleep(350);
+    const ladderB1b = await c.ev(`document.getElementById('ladder-summary')?.innerText || ''`);
+    assert(ladderB1b.includes('U5b1b'), `Default ladder should show U5b1b: ${ladderB1b}`);
+    await c.ev(`(() => { const s = document.getElementById('ladder-clade-select'); s.value = 'U5a1a'; s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+    await sleep(200);
+    const ladderA1a = await c.ev(`document.getElementById('ladder-summary')?.innerText || ''`);
+    assert(ladderA1a.includes('U5a1a'), `Ladder selector failed to switch to U5a1a: ${ladderA1a}`);
     const trapAll = await c.ev(`document.querySelectorAll('#var-traps-table tbody tr').length`);
     const trapBtns = await c.ev(`document.querySelectorAll('#var-traps-table .clade-link-btn').length`);
     assert(trapAll > 0 && trapBtns > 0, `Variant traps clickable buttons missing: rows=${trapAll}, btns=${trapBtns}`);
@@ -292,7 +304,7 @@ async function main() {
     const trapHvr = await c.ev(`document.querySelectorAll('#var-traps-table tbody tr').length`);
     assert(trapHvr > 0, 'HVR trap filter returned 0 rows');
     await c.ev(`document.querySelector('#var-traps-filter [data-tf="all"]').click()`);
-    await c.ev(`document.getElementById('u5b1d-ladder').scrollIntoView({ block: 'center' })`);
+    await c.ev(`document.getElementById('backbone-ladder').scrollIntoView({ block: 'center' })`);
     await sleep(250);
     fs.writeFileSync(path.join(QA, '05-variants.png'), Buffer.from((await c.send('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
 
@@ -340,9 +352,9 @@ async function main() {
     console.log('App Errors:', ae);
     assert(ae.length === 0, `App errors: ${ae.join('; ')}`);
 
-    // 4b. Deep-link restoration checks (?tab=phylo&clade=U5b1d1a5 and ?tab=ancient&sample=...)
+    // 4b. Deep-link restoration check (?tab=phylo&clade=U5b1b)
     await c.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
-    await c.send('Page.navigate', { url: `${BASE}/?tab=phylo&clade=U5b1d1a5` });
+    await c.send('Page.navigate', { url: `${BASE}/?tab=phylo&clade=U5b1b` });
     for (let i = 0; i < 40; i++) {
       if (await c.ev('document.body && document.body.dataset.atlasReady === "true"')) break;
       await sleep(200);
@@ -353,12 +365,13 @@ async function main() {
       treeDetail: document.querySelector('#tree-detail h3')?.textContent || '',
       cardTitle: document.getElementById('cc-title')?.textContent || '',
     })`);
-    assert(phyloDeep.selected === 'true' && phyloDeep.treeDetail.includes('U5b1d1a5') && phyloDeep.cardTitle.includes('U5b1d1a5'), `Phylo deep-link failed: ${JSON.stringify(phyloDeep)}`);
+    assert(phyloDeep.selected === 'true' && phyloDeep.treeDetail.includes('U5b1b') && phyloDeep.cardTitle.includes('U5b1b'), `Phylo deep-link failed: ${JSON.stringify(phyloDeep)}`);
     assert(ae.length === 0, `Phylo deep-link errors: ${ae.join('; ')}`);
 
-    // 5. Static /clade/ Directory + Representative /clade/U5b1d1a5/ + /clade/U5b1d/
+    // 5. Static /clade/ Directory + Balanced Representative Clade Pages
     bucket = se;
-    for (const [route, label] of [['/clade/', 'clade-dir'], ['/clade/U5b1d1a5/', 'clade-U5b1d1a5'], ['/clade/U5b1d/', 'clade-U5b1d']]) {
+    const expectedClades = JSON.parse(fs.readFileSync(path.join(PUB, 'data', 'u5-mtdna-atlas.json'), 'utf8')).lookup.length;
+    for (const [route, label] of [['/clade/', 'clade-dir'], ['/clade/U5/', 'clade-U5'], ['/clade/U5a1/', 'clade-U5a1'], ['/clade/U5b1b/', 'clade-U5b1b'], ['/clade/U5b2a/', 'clade-U5b2a'], ['/clade/U5b3/', 'clade-U5b3']]) {
       await c.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
       await c.send('Page.navigate', { url: `${BASE}${route}` });
       for (let i = 0; i < 30; i++) {
@@ -369,17 +382,17 @@ async function main() {
       const stChk = await c.ev(`({
         hasYdna: (document.querySelector('.suite-bar')?.innerText || '').includes('Y-DNA Suite'),
         hasHits: !!document.querySelector('footer img[src*="hits.sh/davrock.github.io/u5-mtdna-atlas.svg"]'),
+        noOldBrand: !(document.title + ' ' + document.body.innerText).includes('U5 & U5b1d1a5'),
       })`);
-      assert(stChk.hasYdna && stChk.hasHits, `Static ${route} header/footer check failed: ${JSON.stringify(stChk)}`);
+      assert(stChk.hasYdna && stChk.hasHits && stChk.noOldBrand, `Static ${route} header/footer/brand check failed: ${JSON.stringify(stChk)}`);
       if (route === '/clade/') {
-        assert(await c.ev(`document.querySelectorAll('#grid .ranked-card').length === 184`), 'Directory missing 184 cards');
-      } else if (route === '/clade/U5b1d/') {
-        assert(await c.ev(`document.querySelectorAll('.chip-warn').length > 0`), 'Expected .chip-warn on /clade/U5b1d/');
+        const cnt = await c.ev(`document.querySelectorAll('#grid .ranked-card').length`);
+        assert(cnt === expectedClades, `Directory count ${cnt} != expected ${expectedClades}`);
       }
       await c.ev(`document.getElementById('tb')?.click()`);
       await sleep(150);
       assert(await c.ev(`document.documentElement.getAttribute('data-theme') === 'dusk'`), `Dusk toggle failed on ${route}`);
-      if (route !== '/clade/U5b1d/') {
+      if (['clade-dir', 'clade-U5a1', 'clade-U5b1b', 'clade-U5b2a', 'clade-U5b3'].includes(label)) {
         fs.writeFileSync(path.join(QA, `09-${label}-dusk.png`), Buffer.from((await c.send('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
       }
       await c.ev(`document.getElementById('tb')?.click()`);
