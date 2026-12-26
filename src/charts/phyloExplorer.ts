@@ -40,7 +40,7 @@ export function initPhyloExplorer(
   const dtEl = document.getElementById('tree-detail');
   const scEl = document.getElementById('tree-scatter');
   const qzEl = document.getElementById('tree-quick-zoom');
-  if (!sbEl || !bcEl || !dtEl) return { zoomToClade: () => {}, redraw: () => {} };
+  if (!sbEl || !bcEl || !dtEl) return { zoomToClade: () => false, redraw: () => {} };
 
   const byClade = new Map(data.lookup.map((c) => [c.clade, c]));
   const chMap = new Map<string, LookupClade[]>();
@@ -169,7 +169,15 @@ export function initPhyloExplorer(
     svg.selectAll('text.sl').data(pts.filter((d) => labels.has(d.clade))).join('text').attr('x', (d) => x(d.bottleneck_yrs!) + 6).attr('y', (d) => y(d.global_testers) + 3).style('font-size', '9.5px').style('font-weight', '700').style('font-family', 'var(--font-mono)').style('fill', 'var(--ink)').style('pointer-events', 'none').text((d) => d.clade);
   }
 
-  function zoomToClade(cl: string) { if (!byClade.has(cl)) return; focus = cl; onSelect?.(cl); renderSunburst(); renderScatter(); }
+  function zoomToClade(cl: string): boolean {
+    const hit = byClade.get(cl) ?? data.lookup.find((x) => x.clade.toLowerCase() === cl.trim().toLowerCase());
+    if (!hit) return false;
+    focus = hit.clade;
+    onSelect?.(hit.clade);
+    renderSunburst();
+    renderScatter();
+    return true;
+  }
   document.querySelectorAll<HTMLButtonElement>('[data-tree-color]').forEach((b) => { b.onclick = () => { colorMode = (b.dataset.treeColor as ColorMode) || 'branch'; document.querySelectorAll('[data-tree-color]').forEach((x) => { const on = x === b; x.classList.toggle('active', on); x.setAttribute('aria-pressed', String(on)); }); renderSunburst(); }; });
   document.getElementById('export-sunburst-svg')?.addEventListener('click', () => { void exportSvgWithCitation(sbEl!.querySelector('svg'), 'u5-mtdna-tree', 'svg', `U5 Family Tree Sunburst · ${data.meta.tree_name}`); });
   document.getElementById('export-sunburst-png')?.addEventListener('click', () => { void exportSvgWithCitation(sbEl!.querySelector('svg'), 'u5-mtdna-tree', 'png', `U5 Family Tree Sunburst · ${data.meta.tree_name}`); });

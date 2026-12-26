@@ -847,7 +847,7 @@ const THEME_JS = `<script>(function(){var b=document.getElementById('tb'),k='mtd
 
 const HITS_BADGE = `<a href="https://hits.sh/davrock.github.io/u5-mtdna-atlas/" target="_blank" rel="noopener"><img src="https://hits.sh/davrock.github.io/u5-mtdna-atlas.svg?style=flat-square&amp;label=Visits&amp;color=7c3aed&amp;labelColor=0f172a" alt="Page visits counter" height="20"/></a>`;
 
-const SUITE_BAR = (isDir = false) => `<nav class="suite-bar" aria-label="mtDNA Atlas Suite"><div class="suite-inner"><div class="suite-links"><span class="suite-label">mtDNA</span><a href="https://davrock.github.io/mtdna-world-atlas/">World</a><a href="https://davrock.github.io/ireland-mtdna-atlas/">Ireland</a><a href="${isDir ? '../' : '../../'}" class="suite-cur">U5 &amp; U5b1d1a5</a></div><div class="suite-actions">${isDir ? '' : '<a href="../" class="suite-dir">A–Z Directory</a>'}<button type="button" class="theme-btn" id="tb">◐ Dusk</button></div></div></nav>`;
+const SUITE_BAR = (isDir = false) => `<nav class="suite-bar" aria-label="mtDNA Atlas Suite"><div class="suite-inner"><div class="suite-links"><span class="suite-label">mtDNA</span><a href="https://davrock.github.io/mtdna-world-atlas/">World</a><a href="https://davrock.github.io/ireland-mtdna-atlas/">Ireland</a><a href="${isDir ? '../' : '../../'}" class="suite-cur">U5 &amp; U5b1d1a5</a><a href="https://davrock.github.io/ydna-world-atlas/" target="_blank" rel="noopener">Y-DNA Suite &nearr;</a></div><div class="suite-actions">${isDir ? '' : '<a href="../" class="suite-dir">A–Z Directory</a>'}<button type="button" class="theme-btn" id="tb">◐ Dusk</button></div></div></nav>`;
 
 export function renderCladePageHtml(c: LookupClade, ctx: CladeContext): string {
   const { data, byClade, childrenByParent, fullPaths, burialIndex, starburstSet, bottleneckSet, worldFeatures } = ctx;
@@ -983,6 +983,7 @@ export function renderCladePageHtml(c: LookupClade, ctx: CladeContext): string {
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width,initial-scale=1"/>
 <title>mtDNA ${esc(c.clade)} — U5 &amp; U5b1d1a5 Deep mtDNA Atlas</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230f172a'/%3E%3Ccircle cx='16' cy='16' r='9' fill='none' stroke='%23a78bfa' stroke-width='3'/%3E%3Ccircle cx='16' cy='7' r='2.8' fill='%232dd4bf'/%3E%3C/svg%3E" />
 <meta name="description" content="Explore mtDNA haplogroup ${esc(c.clade)}: ${c.global_testers.toLocaleString('en')} global testers (${u5Share.toFixed(2)}% of U5), Ireland-EKA ${c.ie_count}, TMRCA ~${esc(fmtYear(c.tmrca_mean))}, defining mutations, local phylogeny tree, and ancient DNA map."/>
 <link rel="canonical" href="${esc(canon)}"/>
 <link rel="stylesheet" href="../clade.css"/>
@@ -1111,6 +1112,7 @@ export function renderDirectoryHtml(data: U5AtlasData, ctx: CladeContext): strin
 <head>
 <meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/>
 <title>U5 Clade Directory (${data.lookup.length}) — U5 &amp; U5b1d1a5 Deep mtDNA Atlas</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230f172a'/%3E%3Ccircle cx='16' cy='16' r='9' fill='none' stroke='%23a78bfa' stroke-width='3'/%3E%3Ccircle cx='16' cy='7' r='2.8' fill='%232dd4bf'/%3E%3C/svg%3E" />
 <meta name="description" content="Sortable, filterable directory of all ${data.lookup.length} U5 mtDNA clades with era filters, trait pills, URL state, and formula-safe CSV export."/>
 <link rel="canonical" href="${BASE_URL}/clade/"/>
 <link rel="stylesheet" href="./clade.css"/>

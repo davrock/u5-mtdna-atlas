@@ -1,6 +1,8 @@
 import type { LookupClade, U5AtlasData } from '../types';
 import { escapeHtml, fmtYear } from './ltt';
 
+type TrapFilter = 'all' | 'coding' | 'hvr';
+
 export function initVariantTriage(data: U5AtlasData, onZoom: (c: string) => void) {
   const ladderEl = document.getElementById('u5b1d-ladder');
   const barsEl = document.getElementById('var-stats-bars');
@@ -30,13 +32,56 @@ export function initVariantTriage(data: U5AtlasData, onZoom: (c: string) => void
     barsEl.innerHTML = section(`By Region (${tot} defining variants, ${vs.back_mutation_count} back-mutations '!')`, Object.entries(vs.by_region)) + section('By Rate Class', Object.entries(vs.by_rate));
   }
 
-  if (trapsEl) {
-    trapsEl.innerHTML = `<thead><tr><th>Mutation</th><th>Region / Rate</th><th>Clades</th></tr></thead><tbody>${data.variant_stats.top_recurrent_traps.slice(0, 14).map((t) => `<tr>
-      <td><code><strong>${escapeHtml(t.variant)}</strong></code> ${t.has_back_mutation ? '<span class="badge-warn">!</span>' : ''}</td>
-      <td>${escapeHtml(t.region)} / ${escapeHtml(t.rate_class)}</td>
-      <td style="font-size:0.78rem;">${t.clades.map((c) => `<code>${escapeHtml(c)}</code>`).join(', ')}</td>
-    </tr>`).join('')}</tbody>`;
+  let trapFilter: TrapFilter = 'all';
+  if (trapsEl && trapsEl.parentElement) {
+    const tableScroll = trapsEl.closest('.table-scroll') ?? trapsEl;
+    let bar = trapsEl.closest('.card')?.querySelector('.var-filter-bar') as HTMLElement | null;
+    if (!bar && tableScroll.parentElement) {
+      bar = document.createElement('div');
+      bar.className = 'var-filter-bar';
+      bar.innerHTML = `<span class="small-note">Click any clade chip to zoom in the tree</span>
+        <div class="seg-control" role="group" aria-label="Filter recurrent traps" id="var-traps-filter">
+          <button type="button" class="seg-btn active" data-tf="all" aria-pressed="true">All</button>
+          <button type="button" class="seg-btn" data-tf="coding" aria-pressed="false">Coding Slow</button>
+          <button type="button" class="seg-btn" data-tf="hvr" aria-pressed="false">HVR Fast &amp; Back-Mutations !</button>
+        </div>`;
+      tableScroll.parentElement.insertBefore(bar, tableScroll);
+      bar.querySelectorAll<HTMLButtonElement>('[data-tf]').forEach((b) => {
+        b.onclick = () => {
+          trapFilter = (b.dataset.tf as TrapFilter) || 'all';
+          bar!.querySelectorAll<HTMLButtonElement>('[data-tf]').forEach((x) => {
+            const on = x === b;
+            x.classList.toggle('active', on);
+            x.setAttribute('aria-pressed', String(on));
+          });
+          renderTraps();
+        };
+      });
+    }
   }
+
+  function renderTraps() {
+    if (!trapsEl) return;
+    const allTraps = data.variant_stats.top_recurrent_traps;
+    const filtered = allTraps.filter((t) => {
+      if (trapFilter === 'coding') return t.region.toLowerCase() === 'coding' && !t.has_back_mutation;
+      if (trapFilter === 'hvr') return t.has_back_mutation || t.rate_class.toLowerCase() === 'fast' || t.region.toLowerCase().startsWith('hvr');
+      return true;
+    }).slice(0, 14);
+    trapsEl.innerHTML = `<thead><tr><th>Mutation</th><th>Region / Rate</th><th>Clades (${filtered.length} shown)</th></tr></thead><tbody>${
+      filtered.length
+        ? filtered.map((t) => `<tr>
+            <td><code><strong>${escapeHtml(t.variant)}</strong></code> ${t.has_back_mutation ? '<span class="badge-warn">!</span>' : ''}</td>
+            <td>${escapeHtml(t.region)} / ${escapeHtml(t.rate_class)}</td>
+            <td style="font-size:0.78rem;"><div style="display:flex;flex-wrap:wrap;gap:0.25rem 0.45rem;">${t.clades.map((c) => `<button type="button" class="clade-link-btn" data-tz="${escapeHtml(c)}">${escapeHtml(c)}</button>`).join('')}</div></td>
+          </tr>`).join('')
+        : '<tr><td colspan="3" class="small-note">No recurrent traps match this filter.</td></tr>'
+    }</tbody>`;
+    trapsEl.querySelectorAll<HTMLButtonElement>('[data-tz]').forEach((b) => {
+      b.onclick = () => onZoom(b.dataset.tz!);
+    });
+  }
+  renderTraps();
 
   function runLookup(raw: string) {
     if (!out) return;

@@ -2,6 +2,7 @@ import * as d3 from 'd3';
 import { feature } from 'topojson-client';
 import countriesAtlas from 'world-atlas/countries-110m.json';
 import type { AncientSample, U5AtlasData } from '../types';
+import { copyText } from '../utils/atlasTools';
 import { discoverMtUrl, getAncientCitation, ISO_NUM_TO_COUNTRY, yfullMtUrl } from '../utils/editorialAtlas';
 import { cladeSlug } from '../utils/lineage';
 import { downloadCsv, exportSvgWithCitation } from '../utils/researchExport';
@@ -32,13 +33,25 @@ const CULTURES = [
   { key: 'med', label: 'Viking & Medieval', match: /viking|norse|medieval|iron/i },
 ];
 
+export interface AncientMapCallbacks {
+  onSelectSample?: (code: string) => void;
+  onOpenClade?: (clade: string, ancestors?: string[]) => void;
+  onZoomTree?: (clade: string, ancestors?: string[]) => void;
+  onCompare?: (clade: string) => void;
+}
+
 export async function initAncientMapModule(
   data: U5AtlasData,
   showTip: TipFn,
   hideTip: () => void,
-  onSelect?: (code: string) => void,
-  onCompare?: (clade: string) => void,
+  cbOrFn?: ((code: string) => void) | AncientMapCallbacks,
+  onCompareLegacy?: (clade: string) => void,
 ) {
+  const callbacks: AncientMapCallbacks =
+    typeof cbOrFn === 'function'
+      ? { onSelectSample: cbOrFn, onCompare: onCompareLegacy }
+      : (cbOrFn ?? { onCompare: onCompareLegacy });
+
   const stage = document.getElementById('ancient-map-chart');
   const detailEl = document.getElementById('anc-detail');
   const slider = document.getElementById('anc-year-slider') as HTMLInputElement | null;
@@ -53,14 +66,15 @@ export async function initAncientMapModule(
   const allGeo = data.ancient.geocoded;
   const allPend = data.ancient.pending_coords;
   const allSamples = [...allGeo, ...allPend];
+  const byCodeLower = new Map(allSamples.map((s) => [s.code.toLowerCase(), s]));
   const lookupSet = new Set(data.lookup.map((c) => c.clade));
-  const resolveCladePage = (s: AncientSample): string | null => {
+  const resolveCladePage = (s: AncientSample): string => {
     if (lookupSet.has(s.haplogroup)) return s.haplogroup;
     if (s.mrca && lookupSet.has(s.mrca)) return s.mrca;
     for (let i = (s.ancestors?.length ?? 0) - 1; i >= 0; i--) {
       if (lookupSet.has(s.ancestors[i])) return s.ancestors[i];
     }
-    return null;
+    return 'U5';
   };
   document.getElementById('anc-summary')!.textContent = `${data.meta.ancient_geocoded} geocoded U5 burials (+${data.meta.ancient_pending_count} awaiting coords; ♀ ${data.meta.ancient_female_count} / ♂ ${data.meta.ancient_male_count})`;
   document.getElementById('anc-geo-count')!.textContent = String(allGeo.length);
@@ -96,31 +110,74 @@ export async function initAncientMapModule(
     if (!s) { detailEl.innerHTML = '<p class="small-note">Click any U5 burial dot to inspect details.</p>'; return; }
     const cit = getAncientCitation(s);
     const linkedClade = resolveCladePage(s);
-    const coBurials = s.site && s.country
-      ? allSamples.filter((x) => x.code !== s.code && x.site === s.site && x.country === s.country).slice(0, 8)
+    const sameSite = s.site
+      ? allSamples.filter((x) => x.code !== s.code && x.site && x.site.toLowerCase() === s.site.toLowerCase() && (!s.country || !x.country || x.country === s.country))
       : [];
+    const coburialScope = sameSite.length
+      ? `Same-site co-burials (${s.site})`
+      : s.country
+        ? `Other U5 burials in ${s.country}`
+        : '';
+    const coBurials = (sameSite.length
+      ? sameSite
+      : s.country
+        ? allSamples.filter((x) => x.code !== s.code && x.country === s.country)
+        : []
+    ).slice(0, 6);
+
+    const coburialHtml = coBurials.length
+      ? `<div class="anc-coburials">
+          <div class="mini-kicker" style="margin-bottom:0.35rem;">${escapeHtml(coburialScope)} (${coBurials.length})</div>
+          <div class="anc-coburial-list">
+            ${coBurials
+              .map((cb) => {
+                const sx = cb.sex === 'F' ? '♀ ' : cb.sex === 'M' ? '♂ ' : '';
+                return `<button type="button" class="anc-coburial-chip" data-cob="${escapeHtml(cb.code)}"><i style="background:${escapeHtml(cb.color)}"></i>${sx}${escapeHtml(cb.name)} <span>${escapeHtml(cb.haplogroup)}</span></button>`;
+              })
+              .join('')}
+          </div>
+        </div>`
+      : '';
+
     detailEl.innerHTML = `
-      <div style="display:flex;justify-content:space-between;gap:0.5rem;">
+      <div class="card-head-row" style="margin-bottom:0.35rem;">
         <div><h3 style="margin:0;">${escapeHtml(s.name)}</h3><div class="muted" style="font-size:0.78rem;"><code>${escapeHtml(s.code)}</code> &middot; ${escapeHtml(s.site || 'Site n.s.')}, ${escapeHtml(s.country)}</div></div>
         <span class="badge-neutral">${s.sex === 'F' ? '♀ Female' : s.sex === 'M' ? '♂ Male' : 'n.s.'}</span>
       </div>
-      <div class="lookup-metrics" style="margin:0.65rem 0;">
+      <div class="lookup-metrics" style="margin:0.55rem 0;">
         <span>mtDNA: <strong style="font-family:var(--font-mono);color:${escapeHtml(s.color)};">${escapeHtml(s.haplogroup)}</strong></span>
         ${s.haplogroup_y ? `<span>Y: <code>${escapeHtml(s.haplogroup_y)}</code></span>` : ''}
         <span>Date: <strong>${fmtYear(s.year_mean)}</strong></span>
       </div>
-      <p class="small-note" style="margin:0 0 0.45rem;"><strong>Context:</strong> ${escapeHtml([s.culture, s.time_period].filter(Boolean).join(' · ') || 'Published ancient genome')}</p>
-      <p class="small-note" style="margin:0 0 0.65rem;"><strong>Source:</strong> <a href="${escapeHtml(cit.doiUrl)}" target="_blank" rel="noopener">${escapeHtml(cit.citation)} &nearr;</a></p>
-      <div class="anc-deep-actions" style="display:flex;gap:0.4rem;flex-wrap:wrap;">
-        ${linkedClade ? `<a class="btn-primary" href="./clade/${encodeURIComponent(cladeSlug(linkedClade))}/" style="padding:0.32rem 0.65rem;font-size:0.78rem;">Open ${escapeHtml(linkedClade)} Page</a>` : ''}
-        ${linkedClade && onCompare ? `<button type="button" class="btn-secondary" id="anc-cmp-clade" style="padding:0.32rem 0.65rem;font-size:0.78rem;">Compare MRCA</button>` : ''}
-        <a class="btn-ghost" href="${escapeHtml(discoverMtUrl(s.mrca || s.haplogroup, 'ancient'))}" target="_blank" rel="noopener" style="padding:0.32rem 0.65rem;font-size:0.78rem;">Discover &nearr;</a>
-        <a class="btn-ghost" href="${escapeHtml(yfullMtUrl(s.mrca || s.haplogroup))}" target="_blank" rel="noopener" style="padding:0.32rem 0.65rem;font-size:0.78rem;">YFull &nearr;</a>
-      </div>
-      ${coBurials.length ? `<div class="anc-coburials" style="margin-top:0.65rem;padding-top:0.55rem;border-top:1px solid var(--border);"><div class="muted" style="margin-bottom:0.3rem;font-size:0.76rem;"><strong>Same-site co-burials (${escapeHtml(s.site)}):</strong></div><div class="anc-coburial-list">${coBurials.map((cb) => `<button type="button" class="anc-coburial-chip" data-cob="${escapeHtml(cb.code)}"><i style="background:${escapeHtml(cb.color)}"></i>${escapeHtml(cb.name)} <span>${escapeHtml(cb.haplogroup)}</span></button>`).join('')}</div></div>` : ''}`;
-    if (linkedClade && onCompare) {
-      detailEl.querySelector('#anc-cmp-clade')?.addEventListener('click', () => onCompare(linkedClade));
-    }
+      <p class="small-note" style="margin:0 0 0.4rem;"><strong>Context:</strong> ${escapeHtml([s.culture, s.time_period].filter(Boolean).join(' · ') || 'Published ancient genome')}</p>
+      <p class="small-note" style="margin:0 0 0.4rem;"><strong>Source:</strong> <a href="${escapeHtml(cit.doiUrl)}" target="_blank" rel="noopener">${escapeHtml(cit.citation)} &nearr;</a></p>
+      <div class="anc-deep-links">
+        <div class="anc-deep-actions">
+          ${callbacks.onOpenClade ? `<button type="button" class="btn-secondary" data-anc-action="card">Open Clade Card</button>` : ''}
+          ${callbacks.onZoomTree ? `<button type="button" class="btn-secondary" data-anc-action="tree">Zoom in Tree</button>` : ''}
+          ${callbacks.onCompare ? `<button type="button" class="btn-secondary" data-anc-action="compare">Compare MRCA</button>` : ''}
+          <button type="button" class="btn-secondary anc-copy-link" data-anc-action="copy">Copy link</button>
+          <a class="btn-primary" href="./clade/${encodeURIComponent(cladeSlug(linkedClade))}/" style="padding:0.25rem 0.65rem;">Open ${escapeHtml(linkedClade)} Page</a>
+          <a class="btn-ghost" href="${escapeHtml(discoverMtUrl(s.mrca || s.haplogroup, 'ancient'))}" target="_blank" rel="noopener" style="padding:0.25rem 0.6rem;">Discover &nearr;</a>
+          <a class="btn-ghost" href="${escapeHtml(yfullMtUrl(s.mrca || s.haplogroup))}" target="_blank" rel="noopener" style="padding:0.25rem 0.6rem;">YFull &nearr;</a>
+        </div>
+        ${coburialHtml}
+      </div>`;
+
+    const copyLink = () => {
+      const url = `${window.location.origin}${window.location.pathname}?tab=ancient&sample=${encodeURIComponent(s.code)}`;
+      copyText(url, 'Copied burial link').catch(() => {});
+    };
+    detailEl.querySelector('[data-anc-action="copy"]')?.addEventListener('click', copyLink);
+    detailEl.querySelector('[data-anc-action="card"]')?.addEventListener('click', () => {
+      callbacks.onOpenClade?.(linkedClade, s.ancestors);
+    });
+    detailEl.querySelector('[data-anc-action="tree"]')?.addEventListener('click', () => {
+      callbacks.onZoomTree?.(linkedClade, s.ancestors);
+    });
+    detailEl.querySelector('[data-anc-action="compare"]')?.addEventListener('click', () => {
+      callbacks.onCompare?.(linkedClade);
+    });
     detailEl.querySelectorAll<HTMLButtonElement>('[data-cob]').forEach((b) => {
       b.onclick = () => focusSample(b.dataset.cob!);
     });
@@ -181,12 +238,27 @@ export async function initAncientMapModule(
     const pEl = document.getElementById('anc-pend-table');
     if (pEl) {
       pEl.innerHTML = `<thead><tr><th>Sample</th><th>mtDNA</th><th>Date</th><th>Country</th></tr></thead><tbody>${allPend.slice(0, 60).map((s) => `<tr data-ps="${escapeHtml(s.code)}" style="cursor:pointer;"><td><strong>${escapeHtml(s.name)}</strong></td><td><code>${escapeHtml(s.haplogroup)}</code></td><td>${fmtYear(s.year_mean)}</td><td>${escapeHtml(s.country)}</td></tr>`).join('')}</tbody>`;
-      pEl.querySelectorAll<HTMLTableRowElement>('[data-ps]').forEach((tr) => { tr.onclick = () => renderDetail(allPend.find((x) => x.code === tr.dataset.ps) ?? null); });
+      pEl.querySelectorAll<HTMLTableRowElement>('[data-ps]').forEach((tr) => { tr.onclick = () => focusSample(tr.dataset.ps!); });
     }
-    renderDetail(pinned ? [...allGeo, ...allPend].find((x) => x.code === pinned) ?? null : rows.find((x) => /killuragh|cheddar|loschbour/i.test(x.name)) ?? rows[0] ?? null);
+    renderDetail(pinned ? byCodeLower.get(pinned.toLowerCase()) ?? null : rows.find((x) => /killuragh|cheddar|loschbour/i.test(x.name)) ?? rows[0] ?? null);
   }
 
-  function focusSample(code: string) { pinned = code; onSelect?.(code); redraw(); }
+  function focusSample(code: string) {
+    const hit = byCodeLower.get(code.toLowerCase());
+    if (!hit) return;
+    pinned = hit.code;
+    if (slider && hit.year_mean !== null && hit.year_mean > Number(slider.value)) {
+      slider.value = String(Math.max(1600, Math.ceil(hit.year_mean / 100) * 100));
+    }
+    if (group !== 'ALL' && hit.group !== group) {
+      group = 'ALL';
+      drawPills();
+    }
+    if (sexSel && sexSel.value !== 'all' && hit.sex !== sexSel.value) sexSel.value = 'all';
+    if (ydnaSel && ydnaSel.value !== 'all') ydnaSel.value = 'all';
+    callbacks.onSelectSample?.(hit.code);
+    redraw();
+  }
 
   const pillsEl = document.getElementById('anc-filter-pills');
   const drawPills = () => {

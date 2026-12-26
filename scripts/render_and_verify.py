@@ -1,6 +1,14 @@
 #!/usr/bin/env python3
-"""Headless Chrome visual & functional QA for u5-mtdna-atlas."""
-import functools, http.server, os, shutil, socketserver, subprocess, tempfile, threading
+"""Headless Chrome visual & functional QA for u5-mtdna-atlas (Light, Soft Dusk, Mobile 390px, Clade Pages, Poster)."""
+import functools
+import http.server
+import os
+import shutil
+import socket
+import socketserver
+import subprocess
+import tempfile
+import threading
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DIST = os.path.join(ROOT, "dist")
@@ -9,115 +17,412 @@ QA_DIR = "/tmp/u5-mtdna-verify"
 os.makedirs(POSTER_DIR, exist_ok=True)
 os.makedirs(QA_DIR, exist_ok=True)
 
+
 def find_chrome():
     for c in ("google-chrome", "chromium", "chromium-browser"):
         p = shutil.which(c)
-        if p: return p
+        if p:
+            return p
     raise RuntimeError("No Chrome binary found")
 
+
+def free_port():
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
 class Quiet(http.server.SimpleHTTPRequestHandler):
-    def log_message(self, *a): pass
+    def log_message(self, *a):
+        pass
+
 
 def main():
     chrome = find_chrome()
-    httpd = socketserver.TCPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=DIST))
+
+    class ReusableServer(socketserver.TCPServer):
+        allow_reuse_address = True
+
+    httpd = ReusableServer(("127.0.0.1", 0), functools.partial(Quiet, directory=DIST))
     port = httpd.server_address[1]
+    cdp_port = free_port()
     threading.Thread(target=httpd.serve_forever, daemon=True).start()
+
     js = r"""
 const { spawn } = require('child_process');
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
-const CHROME = process.env.CHROME_BIN, PORT = process.env.SITE_PORT, QA = process.env.QA_DIR, PD = process.env.POSTER_DIR, PUB = process.env.PUBLIC_DIR;
-const BASE = `http://127.0.0.1:${PORT}`, CDP = 19231;
-const sleep = ms => new Promise(r => setTimeout(r, ms));
-const getJ = u => new Promise((res, rej) => http.get(u, r => { let d=''; r.on('data',c=>d+=c); r.on('end',()=>res(JSON.parse(d))); }).on('error', rej));
+
+const CHROME = process.env.CHROME_BIN;
+const PORT = process.env.SITE_PORT;
+const CDP = Number(process.env.CDP_PORT);
+const QA = process.env.QA_DIR;
+const PD = process.env.POSTER_DIR;
+const PUB = process.env.PUBLIC_DIR;
+const BASE = `http://127.0.0.1:${PORT}`;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const getJ = (u) => new Promise((res, rej) =>
+  http.get(u, (r) => { let d = ''; r.on('data', (c) => (d += c)); r.on('end', () => res(JSON.parse(d))); }).on('error', rej),
+);
+
 async function client(wsUrl) {
-  const ws = new WebSocket(wsUrl); await new Promise((r,j)=>{ws.onopen=r;ws.onerror=j;});
-  let id=0; const p=new Map(), evs=[];
-  ws.onmessage=m=>{const x=JSON.parse(m.data); if(x.id&&p.has(x.id)){const{r,j}=p.get(x.id);p.delete(x.id);x.error?j(new Error(x.error.message)):r(x.result);}else if(x.method)evs.push(x);};
-  const send=(m,pa={})=>new Promise((r,j)=>{const i=++id;p.set(i,{r,j});ws.send(JSON.stringify({id:i,method:m,params:pa}));});
-  const ev=async e=>(await send('Runtime.evaluate',{expression:e,returnByValue:true,awaitPromise:true})).result.value;
-  return {ws,send,ev,evs};
+  const ws = new WebSocket(wsUrl);
+  await new Promise((r, j) => { ws.onopen = r; ws.onerror = j; });
+  let id = 0;
+  const p = new Map();
+  const listeners = [];
+  ws.onmessage = (m) => {
+    const x = JSON.parse(m.data);
+    if (x.id && p.has(x.id)) {
+      const { r, j } = p.get(x.id);
+      p.delete(x.id);
+      x.error ? j(new Error(x.error.message)) : r(x.result);
+    } else if (x.method) {
+      for (const fn of listeners) fn(x);
+    }
+  };
+  const send = (m, pa = {}) => new Promise((r, j) => {
+    const i = ++id;
+    p.set(i, { r, j });
+    ws.send(JSON.stringify({ id: i, method: m, params: pa }));
+  });
+  const ev = async (e) => (await send('Runtime.evaluate', { expression: e, returnByValue: true, awaitPromise: true })).result.value;
+  const key = async (keyName, code, vk) => {
+    await send('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: keyName, code: code || keyName, windowsVirtualKeyCode: vk });
+    await send('Input.dispatchKeyEvent', { type: 'keyUp', key: keyName, code: code || keyName, windowsVirtualKeyCode: vk });
+  };
+  return { ws, send, ev, key, onEvent: (fn) => listeners.push(fn) };
 }
-async function main(){
+
+function assert(cond, msg) {
+  if (!cond) throw new Error(`ASSERTION FAILED: ${msg}`);
+}
+
+async function main() {
   const prof = fs.mkdtempSync('/tmp/u5-mt-chrome-');
-  const proc = spawn(CHROME, ['--headless=new','--no-sandbox','--disable-gpu','--disable-dev-shm-usage',`--remote-debugging-port=${CDP}`,`--user-data-dir=${prof}`,'--window-size=1440,900','about:blank'], {stdio:'ignore'});
-  for(let i=0;i<30;i++){try{await getJ(`http://127.0.0.1:${CDP}/json/version`);break;}catch{await sleep(200);}}
-  const page = (await getJ(`http://127.0.0.1:${CDP}/json/list`)).find(t=>t.type==='page');
-  const c = await client(page.webSocketDebuggerUrl);
-  await c.send('Page.enable'); await c.send('Runtime.enable'); await c.send('Network.enable');
-  const pe=[], ae=[]; let b=pe;
-  c.evs.push = (o => function(x){
-    if(x.method==='Runtime.exceptionThrown') b.push(x.params.exceptionDetails.text);
-    if(x.method==='Runtime.consoleAPICalled'&&x.params.type==='error') b.push((x.params.args||[]).map(a=>a.value||a.description).join(' '));
-    if(x.method==='Network.responseReceived'&&x.params.response.status>=400&&x.params.response.url.startsWith(BASE)) b.push(`HTTP ${x.params.response.status}: ${x.params.response.url}`);
-    return o.call(this,x);
-  })(c.evs.push);
+  const proc = spawn(
+    CHROME,
+    [
+      '--headless=new', '--no-sandbox', '--disable-gpu', '--disable-dev-shm-usage',
+      '--no-first-run', '--no-default-browser-check',
+      `--remote-debugging-port=${CDP}`, `--user-data-dir=${prof}`, '--window-size=1440,900', 'about:blank',
+    ],
+    { stdio: 'ignore' },
+  );
+  try {
+    for (let i = 0; i < 40; i++) {
+      try { await getJ(`http://127.0.0.1:${CDP}/json/version`); break; } catch { await sleep(200); }
+    }
+    const page = (await getJ(`http://127.0.0.1:${CDP}/json/list`)).find((t) => t.type === 'page');
+    const c = await client(page.webSocketDebuggerUrl);
+    await c.send('Page.enable');
+    await c.send('Runtime.enable');
+    await c.send('Log.enable');
+    await c.send('Network.enable');
 
-  await c.send('Emulation.setDeviceMetricsOverride',{width:1580,height:980,deviceScaleFactor:1,mobile:false});
-  await c.send('Page.navigate',{url:`${BASE}/poster.html`});
-  for(let i=0;i<40;i++){if(await c.ev('document.body&&document.body.dataset.posterReady==="true"'))break;await sleep(250);}
-  fs.writeFileSync(path.join(PD,'U5-MTDNA-Atlas-2026-12.png'), Buffer.from((await c.send('Page.captureScreenshot',{format:'png'})).data,'base64'));
-  fs.copyFileSync(path.join(PD,'U5-MTDNA-Atlas-2026-12.png'), path.join(QA,'00-poster.png'));
-  fs.writeFileSync(path.join(PD,'U5-MTDNA-Atlas-2026-12.pdf'), Buffer.from((await c.send('Page.printToPDF',{landscape:true,printBackground:true,scale:0.68})).data,'base64'));
-  console.log('Poster Errors:', pe);
+    const pe = [], ae = [], se = [];
+    let bucket = pe;
+    c.onEvent((x) => {
+      if (x.method === 'Runtime.exceptionThrown') bucket.push(x.params.exceptionDetails.text || 'Exception');
+      if (x.method === 'Runtime.consoleAPICalled' && x.params.type === 'error') {
+        bucket.push((x.params.args || []).map((a) => a.value || a.description).join(' '));
+      }
+      if (x.method === 'Log.entryAdded' && x.params.entry?.level === 'error') {
+        bucket.push(x.params.entry.text || 'Console error');
+      }
+      if (x.method === 'Network.responseReceived' && x.params.response.status >= 400 && x.params.response.url.startsWith(BASE)) {
+        bucket.push(`HTTP ${x.params.response.status}: ${x.params.response.url}`);
+      }
+    });
 
-  b=ae;
-  await c.send('Emulation.setDeviceMetricsOverride',{width:1440,height:900,deviceScaleFactor:1,mobile:false});
-  await c.send('Page.navigate',{url:`${BASE}/`});
-  for(let i=0;i<40;i++){if(await c.ev('document.body&&document.body.dataset.atlasReady==="true"'))break;await sleep(250);}
-  await sleep(500);
-  fs.writeFileSync(path.join(PUB,'og.png'), Buffer.from((await c.send('Page.captureScreenshot',{format:'png',clip:{x:0,y:0,width:1200,height:630,scale:1}})).data,'base64'));
-  fs.writeFileSync(path.join(QA,'01-ltt.png'), Buffer.from((await c.send('Page.captureScreenshot',{format:'png'})).data,'base64'));
+    // 1. Poster PNG (2x) + PDF
+    await c.send('Emulation.setDeviceMetricsOverride', { width: 1580, height: 980, deviceScaleFactor: 2, mobile: false });
+    await c.send('Page.navigate', { url: `${BASE}/poster.html` });
+    for (let i = 0; i < 40; i++) {
+      if (await c.ev('document.body && document.body.dataset.posterReady === "true"')) break;
+      await sleep(250);
+    }
+    await sleep(300);
+    assert(await c.ev('(document.body.innerText || "").includes("1.0×")'), 'Poster missing 1.0x weighting note');
+    const posterPng = Buffer.from((await c.send('Page.captureScreenshot', { format: 'png' })).data, 'base64');
+    fs.writeFileSync(path.join(PD, 'U5-MTDNA-Atlas-2026-12.png'), posterPng);
+    fs.copyFileSync(path.join(PD, 'U5-MTDNA-Atlas-2026-12.png'), path.join(QA, '00-poster.png'));
+    const posterPdf = Buffer.from((await c.send('Page.printToPDF', { landscape: true, printBackground: true, scale: 0.68 })).data, 'base64');
+    fs.writeFileSync(path.join(PD, 'U5-MTDNA-Atlas-2026-12.pdf'), posterPdf);
+    console.log(`Poster PNG (${posterPng.length} bytes) & PDF (${posterPdf.length} bytes) | Errors:`, pe);
+    assert(pe.length === 0, `Poster errors: ${pe.join('; ')}`);
 
-  const fc = await c.ev(`({hitsImg:!!document.querySelector('footer img[src*="hits.sh"]'),links:document.querySelectorAll('.footer-right a:not(.hits-badge)').length,companions:document.querySelectorAll('.companion-card').length,varBack:document.getElementById('variant-search-results').textContent.includes('Back-mutation')})`);
-  console.log('CHECKS:', fc);
+    // 2. Main App Light Theme + Functional Checks
+    bucket = ae;
+    await c.send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
+    await c.send('Page.navigate', { url: `${BASE}/` });
+    for (let i = 0; i < 40; i++) {
+      if (await c.ev('document.body && document.body.dataset.atlasReady === "true"')) break;
+      await sleep(250);
+    }
+    await sleep(500);
+    fs.writeFileSync(path.join(PUB, 'og.png'), Buffer.from((await c.send('Page.captureScreenshot', { format: 'png', clip: { x: 0, y: 0, width: 1200, height: 630, scale: 1 } })).data, 'base64'));
+    fs.writeFileSync(path.join(QA, '01-ltt.png'), Buffer.from((await c.send('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
 
-  await c.ev(`document.getElementById('tab-phylo').click()`); await sleep(500);
-  await c.ev(`document.getElementById('tree-sunburst').scrollIntoView({block:'center'})`); await sleep(300);
-  fs.writeFileSync(path.join(QA,'02-tree.png'), Buffer.from((await c.send('Page.captureScreenshot',{format:'png'})).data,'base64'));
+    const fc = await c.ev(`({
+      hitsImg: !!document.querySelector('footer img[src*="hits.sh/davrock.github.io/u5-mtdna-atlas.svg"]'),
+      links: document.querySelectorAll('.footer-right a:not(.hits-badge)').length,
+      companions: document.querySelectorAll('.companion-card').length,
+      varBack: document.getElementById('variant-search-results').textContent.includes('Back-mutation'),
+      hasTablist: !!document.querySelector('.nav-wrap > .tablist[role="tablist"]'),
+      hasKbdHint: !!document.querySelector('.search-input-wrap > .search-kbd-hint kbd'),
+    })`);
+    console.log('STRUCTURE CHECK:', fc);
+    assert(fc.hitsImg && fc.companions === 4 && fc.varBack && fc.hasTablist && fc.hasKbdHint, `Structure check failed: ${JSON.stringify(fc)}`);
 
-  await c.ev(`document.getElementById('tab-ancient').click()`);
-  for(let i=0;i<30;i++){if(await c.ev('document.body.dataset.ancientReady==="true"'))break;await sleep(250);}
-  await c.ev(`document.getElementById('anc-show-modern').click(); document.getElementById('ancient-map-chart').scrollIntoView({block:'center'})`); await sleep(500);
-  fs.writeFileSync(path.join(QA,'03-ancient.png'), Buffer.from((await c.send('Page.captureScreenshot',{format:'png'})).data,'base64'));
+    // Universal Search 2.0 (mutation hit + ArrowDown + Enter + ?clade=&via= propagation)
+    await c.ev(`(() => {
+      const i = document.getElementById('atlas-lookup-input');
+      i.focus();
+      i.value = 'T742C';
+      i.dispatchEvent(new Event('input', { bubbles: true }));
+    })()`);
+    await sleep(250);
+    const dd = await c.ev(`({
+      visible: !document.getElementById('usearch-listbox').hidden,
+      hasCat: document.querySelectorAll('.usearch-cat').length > 0,
+      hasVarHit: !!document.querySelector('.usearch-opt[data-kind="variant"][data-val="U5b1d1a"]'),
+      hasFoot: !!document.querySelector('.usearch-foot'),
+    })`);
+    assert(dd.visible && dd.hasCat && dd.hasVarHit && dd.hasFoot, `Universal search dropdown failed: ${JSON.stringify(dd)}`);
+    await c.key('ArrowDown', 'ArrowDown', 40);
+    await sleep(150);
+    const actId = await c.ev(`document.getElementById('atlas-lookup-input').getAttribute('aria-activedescendant')`);
+    assert(actId && await c.ev(`document.getElementById(${JSON.stringify(actId)})?.getAttribute('aria-selected') === 'true'`), 'ArrowDown aria-selected failed');
+    await c.key('Enter', 'Enter', 13);
+    await sleep(350);
+    const cardChk = await c.ev(`({
+      open: !document.getElementById('atlas-lookup-results').hidden,
+      title: document.getElementById('cc-title')?.textContent || '',
+      hasBurials: (document.getElementById('atlas-lookup-results')?.innerText || '').includes('Closest ancient burials'),
+      tierHref: document.querySelector('.tier-crumbs a.tier-link')?.getAttribute('href') || '',
+    })`);
+    assert(cardChk.open && cardChk.title.includes('U5b1d1a') && cardChk.hasBurials, `Mutation Enter clade card failed: ${JSON.stringify(cardChk)}`);
+    assert(cardChk.tierHref.includes('clade=U5b1d1a') && cardChk.tierHref.includes('via='), `Sibling tier-link missing ?clade=&via=: ${JSON.stringify(cardChk)}`);
+    await c.ev(`document.querySelector('[data-cc="close"]')?.click()`);
+    await sleep(150);
 
-  await c.ev(`document.getElementById('tab-geo').click()`); await sleep(400);
-  await c.ev(`document.getElementById('u5-bias-chart').scrollIntoView({block:'center'})`); await sleep(300);
-  fs.writeFileSync(path.join(QA,'04-geo.png'), Buffer.from((await c.send('Page.captureScreenshot',{format:'png'})).data,'base64'));
+    // Check nearest-ancestor-first via on U5b1d1a5
+    await c.ev(`document.querySelector('.example-chip[data-try="U5b1d1a5"]')?.click()`);
+    await sleep(250);
+    const u5Href = await c.ev(`document.querySelector('.tier-crumbs a.tier-link')?.getAttribute('href') || ''`);
+    assert(u5Href.includes('clade=U5b1d1a5') && u5Href.includes('via=U5b1d1a%2CU5b1d1'), `via not nearest-ancestor-first: ${u5Href}`);
+    await c.ev(`document.querySelector('[data-cc="close"]')?.click()`);
+    await sleep(150);
 
-  await c.ev(`document.getElementById('tab-variants').click()`); await sleep(400);
-  await c.ev(`document.getElementById('u5b1d-ladder').scrollIntoView({block:'center'})`); await sleep(300);
-  fs.writeFileSync(path.join(QA,'05-variants.png'), Buffer.from((await c.send('Page.captureScreenshot',{format:'png'})).data,'base64'));
+    // Tab 1 LTT: splits raw backdrop bars
+    await c.ev(`document.querySelector('#ltt-metric-toggle [data-metric="splits"]').click()`);
+    await sleep(250);
+    assert(await c.ev(`document.querySelectorAll('#ltt-chart rect.raw-backdrop').length > 10`), 'LTT splits raw-backdrop bars missing');
+    await c.ev(`document.querySelector('#ltt-metric-toggle [data-metric="share"]').click()`);
+    await sleep(200);
 
-  await c.ev(`document.querySelector('footer').scrollIntoView({block:'end'})`); await sleep(500);
-  fs.writeFileSync(path.join(QA,'06-footer.png'), Buffer.from((await c.send('Page.captureScreenshot',{format:'png'})).data,'base64'));
+    // Tab 2 Phylo Tree
+    await c.ev(`document.getElementById('tab-phylo').click()`);
+    await sleep(450);
+    assert(await c.ev(`document.querySelectorAll('#tree-sunburst svg path').length > 20 && document.querySelectorAll('#tree-scatter circle').length > 20`), 'Phylo sunburst/scatter incomplete');
+    await c.ev(`document.getElementById('tree-sunburst').scrollIntoView({ block: 'center' })`);
+    await sleep(250);
+    fs.writeFileSync(path.join(QA, '02-tree.png'), Buffer.from((await c.send('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
 
-  await c.ev(`document.getElementById('tab-ltt').click(); window.scrollTo(0,0); document.getElementById('theme-toggle-btn').click()`); await sleep(350);
-  fs.writeFileSync(path.join(QA,'07-dusk.png'), Buffer.from((await c.send('Page.captureScreenshot',{format:'png'})).data,'base64'));
+    // Tab 3 Ancient Map: deep-links, co-burial chip, modern hotspots
+    await c.ev(`document.getElementById('tab-ancient').click()`);
+    for (let i = 0; i < 40; i++) {
+      if (await c.ev('document.body.dataset.ancientReady === "true"')) break;
+      await sleep(250);
+    }
+    await sleep(350);
+    const ancChk = await c.ev(`({
+      hasDeepLinks: !!document.querySelector('#anc-detail .anc-deep-links'),
+      hasCopyBtn: !!document.querySelector('#anc-detail [data-anc-action="copy"]'),
+      hasCardBtn: !!document.querySelector('#anc-detail [data-anc-action="card"]'),
+      hasTreeBtn: !!document.querySelector('#anc-detail [data-anc-action="tree"]'),
+      hasCmpBtn: !!document.querySelector('#anc-detail [data-anc-action="compare"]'),
+      cobCount: document.querySelectorAll('#anc-detail .anc-coburial-chip').length,
+    })`);
+    assert(ancChk.hasDeepLinks && ancChk.hasCopyBtn && ancChk.hasCardBtn && ancChk.hasTreeBtn && ancChk.hasCmpBtn, `Ancient detail deep-links missing: ${JSON.stringify(ancChk)}`);
+    if (ancChk.cobCount > 0) {
+      const before = await c.ev(`document.querySelector('#anc-detail h3')?.textContent || ''`);
+      await c.ev(`document.querySelector('#anc-detail .anc-coburial-chip')?.click()`);
+      await sleep(250);
+      const after = await c.ev(`document.querySelector('#anc-detail h3')?.textContent || ''`);
+      assert(after !== before, 'Co-burial chip click did not update #anc-detail');
+    }
+    await c.ev(`document.getElementById('anc-show-modern').click(); document.getElementById('ancient-map-chart').scrollIntoView({ block: 'center' })`);
+    await sleep(450);
+    fs.writeFileSync(path.join(QA, '03-ancient.png'), Buffer.from((await c.send('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
 
-  await c.ev(`document.getElementById('theme-toggle-btn').click()`);
-  await c.send('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:2,mobile:true}); await sleep(450);
-  const ov = await c.ev(`Math.max(0, document.documentElement.scrollWidth - document.documentElement.clientWidth)`);
-  fs.writeFileSync(path.join(QA,'08-mobile.png'), Buffer.from((await c.send('Page.captureScreenshot',{format:'png'})).data,'base64'));
-  console.log(`Mobile 390px overflow: ${ov}px | App errors:`, ae);
+    // Tab 4 Global Homelands: U5a/U5b heatmap -> #geo-clade-select sync, CI whiskers, #geo-chart-sub, bias chart, spotlight
+    await c.ev(`document.getElementById('tab-geo').click()`);
+    await sleep(400);
+    await c.ev(`document.querySelector('#u5-heatmap-wrap th[data-cl="U5a"]').click()`);
+    await sleep(200);
+    assert(await c.ev(`document.getElementById('geo-clade-select').value === 'U5a'`), 'U5a heatmap -> select sync failed');
+    await c.ev(`document.querySelector('#u5-heatmap-wrap th[data-cl="U5b"]').click()`);
+    await sleep(200);
+    assert(await c.ev(`document.getElementById('geo-clade-select').value === 'U5b'`), 'U5b heatmap -> select sync failed');
+    const geoChk = await c.ev(`({
+      subLen: (document.getElementById('geo-chart-sub')?.textContent || '').length,
+      ciLines: document.querySelectorAll('#geo-bar-chart g.bar-row line').length,
+      biasRects: document.querySelectorAll('#u5-bias-chart svg rect').length,
+      spotTxt: document.getElementById('u5b1d-spotlight')?.innerText || '',
+    })`);
+    assert(geoChk.subLen > 20 && geoChk.ciLines >= 6 && geoChk.biasRects >= 10, `Geo chart checks failed: ${JSON.stringify(geoChk)}`);
+    assert(geoChk.spotTxt.includes('U5b1d1a') && geoChk.spotTxt.includes('T742C') && geoChk.spotTxt.includes('C12123T'), `Spotlight enrichment jump missing: ${geoChk.spotTxt}`);
+    await c.ev(`document.getElementById('u5-bias-chart').scrollIntoView({ block: 'center' })`);
+    await sleep(250);
+    fs.writeFileSync(path.join(QA, '04-geo.png'), Buffer.from((await c.send('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
 
-  c.ws.close(); proc.kill();
-  try { fs.rmSync(prof, {recursive:true,force:true}); } catch {}
-  if (pe.length || ae.length || ov > 2 || !fc.hitsImg || fc.companions !== 4 || !fc.varBack) process.exit(1);
+    // Tab 5 Variant Triage: clickable trap clade buttons + filter toggle
+    await c.ev(`document.getElementById('tab-variants').click()`);
+    await sleep(350);
+    const trapAll = await c.ev(`document.querySelectorAll('#var-traps-table tbody tr').length`);
+    const trapBtns = await c.ev(`document.querySelectorAll('#var-traps-table .clade-link-btn').length`);
+    assert(trapAll > 0 && trapBtns > 0, `Variant traps clickable buttons missing: rows=${trapAll}, btns=${trapBtns}`);
+    await c.ev(`document.querySelector('#var-traps-filter [data-tf="coding"]').click()`);
+    await sleep(150);
+    await c.ev(`document.querySelector('#var-traps-filter [data-tf="hvr"]').click()`);
+    await sleep(150);
+    const trapHvr = await c.ev(`document.querySelectorAll('#var-traps-table tbody tr').length`);
+    assert(trapHvr > 0, 'HVR trap filter returned 0 rows');
+    await c.ev(`document.querySelector('#var-traps-filter [data-tf="all"]').click()`);
+    await c.ev(`document.getElementById('u5b1d-ladder').scrollIntoView({ block: 'center' })`);
+    await sleep(250);
+    fs.writeFileSync(path.join(QA, '05-variants.png'), Buffer.from((await c.send('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
+
+    // Tab 6 MRCA Compare + Footer
+    await c.ev(`document.getElementById('tab-compare').click(); window.scrollTo(0, 0);`);
+    await sleep(350);
+    const mrcaChk = await c.ev(`({
+      hasTimeline: !!document.querySelector('.mrca-timeline'),
+      stepBtns: document.querySelectorAll('.mrca-step-btn').length,
+      hasCladePage: !!document.querySelector('.mrca-links a[href*="./clade/"]'),
+    })`);
+    assert(mrcaChk.hasTimeline && mrcaChk.stepBtns > 0 && mrcaChk.hasCladePage, `MRCA compare checks failed: ${JSON.stringify(mrcaChk)}`);
+    fs.writeFileSync(path.join(QA, '06-compare.png'), Buffer.from((await c.send('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
+    await c.ev(`document.querySelector('footer').scrollIntoView({ block: 'end' })`);
+    await sleep(350);
+    fs.writeFileSync(path.join(QA, '06b-footer.png'), Buffer.from((await c.send('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
+
+    // 3. Soft Dusk Theme across all 6 tabs
+    await c.ev(`window.scrollTo(0, 0); document.getElementById('theme-toggle-btn').click();`);
+    await sleep(250);
+    assert(await c.ev(`document.documentElement.getAttribute('data-theme') === 'dusk'`), 'Theme toggle did not activate dusk');
+    const allTabs = ['tab-ltt', 'tab-phylo', 'tab-ancient', 'tab-geo', 'tab-variants', 'tab-compare'];
+    for (const tid of allTabs) {
+      await c.ev(`document.getElementById(${JSON.stringify(tid)}).click()`);
+      await sleep(300);
+      if (tid === 'tab-ltt') fs.writeFileSync(path.join(QA, '07-dusk.png'), Buffer.from((await c.send('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
+      if (tid === 'tab-geo') fs.writeFileSync(path.join(QA, '07b-geo-dusk.png'), Buffer.from((await c.send('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
+      if (tid === 'tab-compare') fs.writeFileSync(path.join(QA, '07c-compare-dusk.png'), Buffer.from((await c.send('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
+    }
+
+    // 4. Mobile 390px overflow check across ALL 6 tabs
+    await c.ev(`document.getElementById('theme-toggle-btn').click(); window.scrollTo(0, 0);`);
+    await c.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
+    await sleep(350);
+    for (const tid of allTabs) {
+      await c.ev(`document.getElementById(${JSON.stringify(tid)}).click()`);
+      await sleep(400);
+      const ov = await c.ev(`Math.max(0, document.documentElement.scrollWidth - document.documentElement.clientWidth)`);
+      console.log(`Mobile 390px ${tid} overflow: ${ov}px`);
+      assert(ov <= 2, `Mobile overflow > 2px on ${tid}: ${ov}px`);
+      if (tid === 'tab-ltt') fs.writeFileSync(path.join(QA, '08-mobile.png'), Buffer.from((await c.send('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
+      if (tid === 'tab-geo') fs.writeFileSync(path.join(QA, '08b-mobile-geo.png'), Buffer.from((await c.send('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
+      if (tid === 'tab-compare') fs.writeFileSync(path.join(QA, '08c-mobile-compare.png'), Buffer.from((await c.send('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
+    }
+    console.log('App Errors:', ae);
+    assert(ae.length === 0, `App errors: ${ae.join('; ')}`);
+
+    // 4b. Deep-link restoration checks (?tab=phylo&clade=U5b1d1a5 and ?tab=ancient&sample=...)
+    await c.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
+    await c.send('Page.navigate', { url: `${BASE}/?tab=phylo&clade=U5b1d1a5` });
+    for (let i = 0; i < 40; i++) {
+      if (await c.ev('document.body && document.body.dataset.atlasReady === "true"')) break;
+      await sleep(200);
+    }
+    await sleep(300);
+    const phyloDeep = await c.ev(`({
+      selected: document.getElementById('tab-phylo')?.getAttribute('aria-selected'),
+      treeDetail: document.querySelector('#tree-detail h3')?.textContent || '',
+      cardTitle: document.getElementById('cc-title')?.textContent || '',
+    })`);
+    assert(phyloDeep.selected === 'true' && phyloDeep.treeDetail.includes('U5b1d1a5') && phyloDeep.cardTitle.includes('U5b1d1a5'), `Phylo deep-link failed: ${JSON.stringify(phyloDeep)}`);
+    assert(ae.length === 0, `Phylo deep-link errors: ${ae.join('; ')}`);
+
+    // 5. Static /clade/ Directory + Representative /clade/U5b1d1a5/ + /clade/U5b1d/
+    bucket = se;
+    for (const [route, label] of [['/clade/', 'clade-dir'], ['/clade/U5b1d1a5/', 'clade-U5b1d1a5'], ['/clade/U5b1d/', 'clade-U5b1d']]) {
+      await c.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
+      await c.send('Page.navigate', { url: `${BASE}${route}` });
+      for (let i = 0; i < 30; i++) {
+        if (await c.ev('document.readyState === "complete"')) break;
+        await sleep(150);
+      }
+      await sleep(250);
+      const stChk = await c.ev(`({
+        hasYdna: (document.querySelector('.suite-bar')?.innerText || '').includes('Y-DNA Suite'),
+        hasHits: !!document.querySelector('footer img[src*="hits.sh/davrock.github.io/u5-mtdna-atlas.svg"]'),
+      })`);
+      assert(stChk.hasYdna && stChk.hasHits, `Static ${route} header/footer check failed: ${JSON.stringify(stChk)}`);
+      if (route === '/clade/') {
+        assert(await c.ev(`document.querySelectorAll('#grid .ranked-card').length === 184`), 'Directory missing 184 cards');
+      } else if (route === '/clade/U5b1d/') {
+        assert(await c.ev(`document.querySelectorAll('.chip-warn').length > 0`), 'Expected .chip-warn on /clade/U5b1d/');
+      }
+      await c.ev(`document.getElementById('tb')?.click()`);
+      await sleep(150);
+      assert(await c.ev(`document.documentElement.getAttribute('data-theme') === 'dusk'`), `Dusk toggle failed on ${route}`);
+      if (route !== '/clade/U5b1d/') {
+        fs.writeFileSync(path.join(QA, `09-${label}-dusk.png`), Buffer.from((await c.send('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
+      }
+      await c.ev(`document.getElementById('tb')?.click()`);
+      await c.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+      await sleep(250);
+      const cov = await c.ev(`Math.max(0, document.documentElement.scrollWidth - document.documentElement.clientWidth)`);
+      console.log(`Static ${route} mobile 390px overflow: ${cov}px | Errors:`, se);
+      assert(cov <= 2, `Static ${route} mobile overflow > 2px: ${cov}px`);
+      assert(se.length === 0, `Static ${route} errors: ${se.join('; ')}`);
+    }
+
+    c.ws.close();
+  } finally {
+    proc.kill();
+    try { fs.rmSync(prof, { recursive: true, force: true }); } catch {}
+  }
 }
-main().catch(e=>{console.error(e);process.exit(1);});
+
+main().catch((e) => {
+  console.error(e);
+  process.exit(1);
+});
 """
     env = os.environ.copy()
-    env.update({"CHROME_BIN": chrome, "SITE_PORT": str(port), "QA_DIR": QA_DIR, "POSTER_DIR": POSTER_DIR, "PUBLIC_DIR": os.path.join(ROOT, "public")})
+    env.update({
+        "CHROME_BIN": chrome,
+        "SITE_PORT": str(port),
+        "CDP_PORT": str(cdp_port),
+        "QA_DIR": QA_DIR,
+        "POSTER_DIR": POSTER_DIR,
+        "PUBLIC_DIR": os.path.join(ROOT, "public"),
+    })
     with tempfile.NamedTemporaryFile("w", suffix=".cjs", delete=False) as tf:
-        tf.write(js); sp = tf.name
+        tf.write(js)
+        sp = tf.name
     try:
         r = subprocess.run(["node", sp], env=env, text=True)
-        if r.returncode != 0: raise SystemExit(r.returncode)
+        if r.returncode != 0:
+            raise SystemExit(r.returncode)
     finally:
-        os.unlink(sp); httpd.shutdown()
+        os.unlink(sp)
+        httpd.shutdown()
+
 
 if __name__ == "__main__":
     main()

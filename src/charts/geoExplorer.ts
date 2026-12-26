@@ -24,10 +24,24 @@ export function initGeoExplorer(
   let selClade = 'U5';
   let barSvg: SVGSVGElement | null = null;
 
+  const selectableClades = [
+    ...data.heatmap.clades,
+    ...data.branches.map((b) => b.clade),
+    ...data.u5b1d_ladder.map((s) => s.clade),
+  ].filter((c, i, a) => a.indexOf(c) === i && lookupSet.has(c));
+
   if (selEl) {
-    selEl.innerHTML = ['U5', ...data.branches.map((b) => b.clade)].filter((v, i, a) => a.indexOf(v) === i).map((c) => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
+    selEl.innerHTML = selectableClades.map((c) => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
     selEl.value = selClade;
-    selEl.onchange = () => { selClade = selEl.value; renderBars(); };
+    selEl.onchange = () => { selClade = selEl.value; renderHeatmap(); renderBars(); };
+  }
+
+  function selectClade(cl: string) {
+    if (!lookupSet.has(cl)) return;
+    selClade = cl;
+    if (selEl) selEl.value = cl;
+    renderHeatmap();
+    renderBars();
   }
 
   function renderHeatmap() {
@@ -37,7 +51,8 @@ export function initGeoExplorer(
     const rowMax = new Map(clades.map((cl) => [cl, d3.max(countries, (ct) => map.get(`${cl}__${ct}`)?.prevalence_pct ?? 0) || 1]));
     hmWrap.innerHTML = `<table class="heatmap-table"><thead><tr><th>Clade</th>${countries.map((c) => `<th${c === 'Ireland' ? ' class="is-ireland-col"' : ''}>${escapeHtml(c)}</th>`).join('')}</tr></thead><tbody>${clades.map((cl) => {
       const mx = rowMax.get(cl) || 1;
-      return `<tr><th data-cl="${escapeHtml(cl)}" style="cursor:pointer;font-family:var(--font-mono);">${escapeHtml(cl)}</th>${countries.map((ct) => {
+      const isRowActive = cl === selClade;
+      return `<tr${isRowActive ? ' class="heatmap-row-active"' : ''}><th data-cl="${escapeHtml(cl)}" style="cursor:pointer;font-family:var(--font-mono);">${escapeHtml(cl)}</th>${countries.map((ct) => {
         const c = map.get(`${cl}__${ct}`); if (!c) return '<td>—</td>';
         const r = Math.min(1, c.prevalence_pct / mx);
         const bg = r > 0 ? `rgba(124, 58, 237, ${(0.06 + r * 0.36).toFixed(3)})` : 'transparent';
@@ -47,11 +62,11 @@ export function initGeoExplorer(
     }).join('')}</tbody></table>`;
     hmWrap.querySelectorAll<HTMLElement>('[data-cl]').forEach((el) => {
       const cl = el.dataset.cl!, ct = el.dataset.ct;
-      el.onclick = () => { selClade = cl; if (selEl) selEl.value = cl; renderBars(); };
+      el.onclick = () => selectClade(cl);
       if (ct) {
         const cell = map.get(`${cl}__${ct}`);
         if (cell) {
-          el.onmousemove = (ev) => showTip(ev, `<strong>${escapeHtml(cl)} · ${escapeHtml(ct)}</strong><br/>Kits: ${cell.count.toLocaleString()} / ${cell.denominator?.toLocaleString()}<br/>Share: <b>${cell.prevalence_pct.toFixed(2)}%</b> (95% CI: ${cell.ci95_low}–${cell.ci95_high}%)`);
+          el.onmousemove = (ev) => showTip(ev, `<strong>${escapeHtml(cl)} · ${escapeHtml(ct)}</strong><br/>Kits: ${cell.count.toLocaleString()} / ${cell.denominator?.toLocaleString()}<br/>Share: <b>${cell.prevalence_pct.toFixed(2)}%</b> (95% CI: ${cell.ci95_low}–${cell.ci95_high}%)${cell.est_living_carriers ? `<br/>Est. living (1.0&times;): ~${Math.round(cell.est_living_carriers).toLocaleString()}` : ''}`);
           el.onmouseleave = hideTip;
         }
       }
@@ -68,8 +83,18 @@ export function initGeoExplorer(
       .slice(0, 12);
     const title = document.getElementById('geo-chart-title');
     if (title) title.textContent = `${node.clade} — ${mode === 'pop' ? 'Est. Living Carriers (1.0×)' : mode === 'raw' ? 'Raw Kits' : 'Adjusted Share %'}`;
+    const sub = document.getElementById('geo-chart-sub');
+    if (sub) {
+      const tmrcaStr = node.tmrca_mean !== null ? `TMRCA ${fmtYear(node.tmrca_mean)}` : 'TMRCA n.d.';
+      const popNote = mode === 'pop' ? ' · 1.0× full national population weighting' : '';
+      sub.textContent = `${node.global_testers.toLocaleString()} global testers · ${node.ie_count.toLocaleString()} Ireland-EKA · ${tmrcaStr} · ${incDia ? 'Including diaspora pools' : 'Homelands only (diaspora excluded)'}${popNote}`;
+    }
     barEl.innerHTML = '';
-    const W = Math.max(260, barEl.clientWidth || 440), m = { top: 12, right: 64, bottom: 26, left: 100 }, H = m.top + m.bottom + rows.length * 22;
+    if (!rows.length) {
+      barEl.innerHTML = '<p class="small-note" style="padding:1rem 0;">No non-zero country records under current filter (try enabling Diaspora).</p>';
+      return;
+    }
+    const W = Math.max(260, barEl.clientWidth || 440), m = { top: 12, right: 64, bottom: 26, left: 108 }, H = m.top + m.bottom + rows.length * 22;
     const val = (r: typeof rows[0]) => mode === 'pop' ? (r.est_living_carriers ?? 0) : mode === 'raw' ? r.count : (r.prevalence_pct ?? 0);
     const highVal = (r: typeof rows[0]) => mode === 'prev' && r.ci95_high !== null ? r.ci95_high : val(r);
     const x = d3.scaleLinear().domain([0, (d3.max(rows, highVal) ?? 1) * 1.15]).range([m.left, W - m.right]);
@@ -90,9 +115,9 @@ export function initGeoExplorer(
         const cy = (y(d.country) ?? 0) + y.bandwidth() / 2;
         const g = d3.select(this);
         const x1 = x(d.ci95_low!), x2 = x(d.ci95_high!);
-        g.append('line').attr('x1', x1).attr('x2', x2).attr('y1', cy).attr('y2', cy).attr('stroke', 'var(--ink)').attr('stroke-width', 1.3).attr('opacity', 0.7);
-        g.append('line').attr('x1', x1).attr('x2', x1).attr('y1', cy - 3.5).attr('y2', cy + 3.5).attr('stroke', 'var(--ink)').attr('stroke-width', 1.2).attr('opacity', 0.7);
-        g.append('line').attr('x1', x2).attr('x2', x2).attr('y1', cy - 3.5).attr('y2', cy + 3.5).attr('stroke', 'var(--ink)').attr('stroke-width', 1.2).attr('opacity', 0.7);
+        g.append('line').attr('x1', x1).attr('x2', x2).attr('y1', cy).attr('y2', cy).attr('stroke', 'var(--ink)').attr('stroke-width', 1.3).attr('opacity', 0.72);
+        g.append('line').attr('x1', x1).attr('x2', x1).attr('y1', cy - 3.5).attr('y2', cy + 3.5).attr('stroke', 'var(--ink)').attr('stroke-width', 1.2).attr('opacity', 0.72);
+        g.append('line').attr('x1', x2).attr('x2', x2).attr('y1', cy - 3.5).attr('y2', cy + 3.5).attr('stroke', 'var(--ink)').attr('stroke-width', 1.2).attr('opacity', 0.72);
       });
     }
     svg.selectAll('text.v').data(rows).join('text').attr('x', (d) => x(highVal(d)) + 6).attr('y', (d) => (y(d.country) ?? 0) + y.bandwidth() / 2 + 4).style('font-size', '10px').style('font-weight', '600').style('fill', 'var(--ink-muted)')
@@ -113,7 +138,7 @@ export function initGeoExplorer(
     svg.append('g').attr('transform', `translate(${m.left},0)`).call(d3.axisLeft(y).ticks(5).tickFormat((d) => `${d}%`)).selectAll('text').style('fill', 'var(--ink-muted)').style('font-size', '10px');
     svg.selectAll('g.grp').data(rows).join('g').attr('transform', (d) => `translate(${x0(d.clade)},0)`)
       .style('cursor', 'pointer')
-      .on('click', (_ev, d) => { selClade = d.clade; if (selEl) selEl.value = d.clade; renderBars(); })
+      .on('click', (_ev, d) => selectClade(d.clade))
       .on('mousemove', (ev, d) => {
         const diff = d.living_share_pct - d.kits_share_pct;
         showTip(ev, `<strong>${escapeHtml(d.clade)}</strong><br/>FTDNA kits: <b>${d.kits_share_pct.toFixed(1)}%</b> (${d.kits.toLocaleString()})<br/>Est. living carriers (1.0&times;): <b>${d.living_share_pct.toFixed(1)}%</b> (~${Math.round(d.est_living / 1000).toLocaleString()}k)<br/>Shift: <b>${diff >= 0 ? '+' : ''}${diff.toFixed(1)} pts</b>`);
@@ -126,19 +151,41 @@ export function initGeoExplorer(
 
   function renderSpotlight() {
     if (!spotEl) return;
-    const u5b1d = data.lookup.find((c) => c.clade === 'U5b1d');
-    const u5b1d1a5 = data.lookup.find((c) => c.clade === 'U5b1d1a5');
-    if (!u5b1d || !u5b1d1a5) return;
+    const steps = ['U5b1d', 'U5b1d1', 'U5b1d1a', 'U5b1d1a5']
+      .map((name) => data.lookup.find((c) => c.clade === name))
+      .filter((c): c is NonNullable<typeof c> => Boolean(c));
+    if (!steps.length) return;
+    const u5Baseline = data.meta.u5_global_testers > 0 ? (data.meta.u5_ie_testers / data.meta.u5_global_testers) * 100 : 4.2;
+    const cardsHtml = steps.map((c) => {
+      const iePct = c.global_testers > 0 ? (c.ie_count / c.global_testers) * 100 : 0;
+      const mult = u5Baseline > 0 ? (iePct / u5Baseline).toFixed(1) : '—';
+      const coding = c.own_variants.filter((v) => v.region.toLowerCase() === 'coding').map((v) => v.name);
+      const isPeak = c.clade === 'U5b1d1a5';
+      return `<div class="spotlight-step${isPeak ? ' is-peak' : ''}">
+        <div class="spotlight-step-top">
+          <button type="button" class="clade-link-btn" data-spot-clade="${escapeHtml(c.clade)}">${escapeHtml(c.clade)}</button>
+          <strong>${iePct.toFixed(1)}% IE</strong>
+        </div>
+        <div class="spotlight-step-meta">${c.ie_count} / ${c.global_testers.toLocaleString()} kits (${mult}&times; U5 base)</div>
+        <div class="spotlight-step-meta">TMRCA ${fmtYear(c.tmrca_mean)}${coding.length ? ` · <code>${escapeHtml(coding.join(', '))}</code>` : ''}</div>
+      </div>`;
+    }).join('');
     spotEl.innerHTML = `
       <div class="card-head-row">
-        <div><h3 style="margin:0;">Ireland Hotspot Spotlight: <code>U5b1d</code> &rarr; <code>U5b1d1a5</code></h3><p class="small-note" style="margin:0.2rem 0 0;">While Finland dominates overall U5 (~19.4%), the deep <code>U5b1d</code> branch concentrates sharply in Ireland.</p></div>
-        <button type="button" class="btn-primary" id="spot-zoom" style="padding:0.35rem 0.72rem;font-size:0.78rem;">Zoom to U5b1d1a5</button>
+        <div>
+          <h3 style="margin:0;">Ireland Enrichment Jump: <code>U5b1d</code> &rarr; <code>U5b1d1</code> &rarr; <code>U5b1d1a</code> (<code>T742C</code>) &rarr; <code>U5b1d1a5</code> (<code>C12123T</code>)</h3>
+          <p class="small-note" style="margin:0.2rem 0 0;">While Finland leads overall U5 (${data.meta.top_homeland_pct}%), Ireland-EKA share jumps from ~${u5Baseline.toFixed(1)}% across U5 up to <strong>37.5%</strong> in leaf clade <code>U5b1d1a5</code> (~328 CE).</p>
+        </div>
+        <div style="display:flex;gap:0.4rem;flex-wrap:wrap;">
+          <a class="btn-secondary" href="./clade/U5b1d1a5/" style="padding:0.32rem 0.65rem;font-size:0.78rem;">U5b1d1a5 Page</a>
+          <button type="button" class="btn-primary" id="spot-zoom" style="padding:0.35rem 0.72rem;font-size:0.78rem;">Zoom to U5b1d1a5</button>
+        </div>
       </div>
-      <div class="lookup-metrics" style="margin-top:0.4rem;">
-        <span><strong>U5b1d:</strong> ${u5b1d.ie_count} of ${u5b1d.global_testers} kits in Ireland</span>
-        <span><strong>U5b1d1a5:</strong> ${u5b1d1a5.ie_count} of ${u5b1d1a5.global_testers} kits in Ireland (TMRCA ~328 CE, <code>C12123T</code>)</span>
-      </div>`;
+      <div class="spotlight-ladder">${cardsHtml}</div>`;
     spotEl.querySelector('#spot-zoom')?.addEventListener('click', () => onZoom('U5b1d1a5'));
+    spotEl.querySelectorAll<HTMLButtonElement>('[data-spot-clade]').forEach((b) => {
+      b.addEventListener('click', () => selectClade(b.dataset.spotClade!));
+    });
   }
 
   document.querySelectorAll<HTMLButtonElement>('#geo-mode-toggle .seg-btn').forEach((b) => {
@@ -170,9 +217,7 @@ export function initGeoExplorer(
     matrixEl.querySelectorAll<HTMLTableRowElement>('tr[data-bcl]').forEach((tr) => {
       tr.addEventListener('click', (ev) => {
         if ((ev.target as HTMLElement).closest('a, button')) return;
-        selClade = tr.dataset.bcl!;
-        if (selEl) selEl.value = selClade;
-        renderBars();
+        selectClade(tr.dataset.bcl!);
         barEl?.scrollIntoView({ behavior: 'smooth', block: 'center' });
       });
     });

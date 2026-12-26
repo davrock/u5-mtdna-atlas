@@ -89,10 +89,13 @@ export function initLttModule(data: U5AtlasData, showTip: TipFn, hideTip: () => 
     const rows = bins.map((yr, i) => {
       const r: Record<string, number> = { year: yr };
       let sum = 0;
+      let rawSum = 0;
       for (const k of vis) {
         const arr = smooth === 'raw' ? data.ltt.series[k].raw : smooth === 'light' ? data.ltt.series[k].light : data.ltt.series[k].ci;
         r[k] = Math.max(0, arr[i] ?? 0); sum += r[k];
+        rawSum += Math.max(0, data.ltt.series[k].raw[i] ?? 0);
       }
+      r._rawSum = rawSum;
       if (metric === 'share' && sum > 0) for (const k of vis) r[k] = (r[k] / sum) * 100;
       return r;
     });
@@ -100,7 +103,9 @@ export function initLttModule(data: U5AtlasData, showTip: TipFn, hideTip: () => 
     chartEl.innerHTML = '';
     const W = Math.max(300, chartEl.clientWidth || 880), H = 360, m = { top: 28, right: 20, bottom: 40, left: 50 };
     const x = d3.scaleLinear().domain([bins[0], bins[bins.length - 1]]).range([m.left, W - m.right]);
-    const maxY = metric === 'share' ? 100 : (d3.max(rows, (r) => d3.sum(vis, (k) => r[k])) ?? 1) * 1.12;
+    const maxSmooth = d3.max(rows, (r) => d3.sum(vis, (k) => r[k])) ?? 1;
+    const maxRaw = metric === 'splits' ? (d3.max(rows, (r) => r._rawSum) ?? 0) : 0;
+    const maxY = metric === 'share' ? 100 : Math.max(maxSmooth, maxRaw, 1) * 1.12;
     const y = d3.scaleLinear().domain([0, maxY]).range([H - m.bottom, m.top]);
     const svg = d3.select(chartEl).append('svg').attr('viewBox', `0 0 ${W} ${H}`).style('width', '100%').style('height', 'auto');
     mainSvg = svg.node();
@@ -113,6 +118,20 @@ export function initLttModule(data: U5AtlasData, showTip: TipFn, hideTip: () => 
         svg.append('rect').attr('x', x0).attr('y', m.top).attr('width', x1 - x0).attr('height', H - m.top - m.bottom).attr('fill', hz.color).attr('fill-opacity', 0.16);
         svg.append('text').attr('x', (x0 + x1) / 2).attr('y', m.top - 7).attr('text-anchor', 'middle').style('font-size', '9px').style('font-weight', '600').style('fill', 'var(--ink-muted)').text(hz.label);
       }
+    }
+
+    if (metric === 'splits' && smooth !== 'raw') {
+      const bw = Math.max(2, (W - m.left - m.right) / Math.max(1, bins.length) - 1.5);
+      svg.selectAll('rect.raw-backdrop')
+        .data(rows)
+        .join('rect')
+        .attr('class', 'raw-backdrop')
+        .attr('x', (d) => x(d.year) - bw / 2)
+        .attr('y', (d) => y(d._rawSum))
+        .attr('width', bw)
+        .attr('height', (d) => Math.max(0, y(0) - y(d._rawSum)))
+        .attr('fill', 'var(--ink-muted)')
+        .attr('fill-opacity', 0.14);
     }
 
     const stacked = d3.stack<Record<string, number>>().keys(vis)(rows);
@@ -132,7 +151,8 @@ export function initLttModule(data: U5AtlasData, showTip: TipFn, hideTip: () => 
         const lines = vis
           .map((k) => `<div style="display:flex;justify-content:space-between;gap:12px;"><span><span style="display:inline-block;width:8px;height:8px;border-radius:2px;background:${data.ltt.series[k].color};margin-right:4px;"></span>${escapeHtml(k)}</span><strong>${metric === 'share' ? `${row[k].toFixed(1)}%` : row[k].toFixed(2)}</strong></div>`)
           .join('');
-        showTip(ev, `<div style="font-weight:700;margin-bottom:3px;">${fmtYear(row.year)}</div>${lines}`);
+        const rawFooter = metric === 'splits' && smooth !== 'raw' ? `<div style="margin-top:4px;padding-top:3px;border-top:1px solid var(--border);font-size:0.74rem;color:var(--ink-muted);">Raw bin splits: <strong>${Math.round(row._rawSum)}</strong></div>` : '';
+        showTip(ev, `<div style="font-weight:700;margin-bottom:3px;">${fmtYear(row.year)}</div>${lines}${rawFooter}`);
       })
       .on('mouseleave', () => { crosshair.style('opacity', 0); hideTip(); });
 

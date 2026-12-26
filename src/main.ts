@@ -5,7 +5,7 @@ import { initVariantTriage } from './charts/variantTriage';
 import type { U5AtlasData } from './types';
 import { enableHistory, mountCiteButton, readUrlState, syncUrlState, wireKeyboardShortcuts, wireShareButton } from './utils/atlasTools';
 import { initThemeToggle } from './utils/editorialAtlas';
-import { buildFullPaths, findNearestBurials, type UrlState } from './utils/lineage';
+import { buildFullPaths, findNearestBurials, orientRootFirst, type UniversalSearchVariant, type UrlState } from './utils/lineage';
 import { initMrcaCalculator, type MrcaCompareController } from './utils/mrcaCompare';
 import { initCladeSearch, mountSuiteNav, setSuiteClade, type CladeSearch } from './utils/suite';
 
@@ -43,8 +43,10 @@ let mapPromise: Promise<MapCtrl> | null = null;
 let compareCtrl: MrcaCompareController | null = null;
 let search: CladeSearch | null = null;
 let tipApi: ReturnType<typeof createTooltip>;
+let activeSample: string | null = null;
+let treeClade: string | null = null;
 
-function switchTab(tab: string) {
+function switchTab(tab: string, push = true) {
   activeTab = TABS.includes(tab) ? tab : 'ltt';
   document.querySelectorAll<HTMLButtonElement>('[role="tab"]').forEach((b) => {
     const on = b.dataset.panel === `panel-${activeTab}`;
@@ -53,29 +55,53 @@ function switchTab(tab: string) {
   document.querySelectorAll<HTMLElement>('[role="tabpanel"]').forEach((p) => { p.hidden = p.id !== `panel-${activeTab}`; });
   tipApi.hideTip();
   if (activeTab === 'ltt') lttCtrl = lttCtrl ?? initLttModule(DATA, tipApi.showTip, tipApi.hideTip, zoomClade);
-  else if (activeTab === 'phylo') phyloCtrl = phyloCtrl ?? initPhyloExplorer(DATA, paths, tipApi.showTip, tipApi.hideTip, openCompare, (c) => { setSuiteClade(c, paths.get(c) ?? []); syncUrlState('phylo', c); });
-  else if (activeTab === 'geo') geoCtrl = geoCtrl ?? initGeoExplorer(DATA, tipApi.showTip, tipApi.hideTip, zoomClade, openCompare);
+  else if (activeTab === 'phylo') {
+    phyloCtrl = phyloCtrl ?? initPhyloExplorer(
+      DATA,
+      paths,
+      tipApi.showTip,
+      tipApi.hideTip,
+      openCompare,
+      (c) => {
+        treeClade = c;
+        setSuiteClade(c, paths.get(c) ?? []);
+        syncUrlState('phylo', c);
+      },
+    );
+  } else if (activeTab === 'geo') geoCtrl = geoCtrl ?? initGeoExplorer(DATA, tipApi.showTip, tipApi.hideTip, zoomClade, openCompare);
   else if (activeTab === 'ancient') void ensureMap();
   if (activeTab === 'ltt' && lttCtrl) lttCtrl.redraw();
   if (activeTab === 'phylo' && phyloCtrl) phyloCtrl.redraw();
   if (activeTab === 'geo' && geoCtrl) geoCtrl.redraw();
-  syncUrlState(activeTab, null);
+
+  if (push) {
+    const activeClade = search?.getActiveClade() ?? (activeTab === 'phylo' ? treeClade : null);
+    if (activeTab === 'compare' && compareCtrl) syncUrlState('compare', search?.getActiveClade() ?? null, compareCtrl.getPair());
+    else if (activeTab === 'ancient' && activeSample) syncUrlState('ancient', search?.getActiveClade() ?? null, { sample: activeSample });
+    else syncUrlState(activeTab, activeClade);
+  }
 }
 
-function zoomClade(clade: string) {
-  switchTab('phylo');
-  phyloCtrl?.zoomToClade(clade);
+function zoomTreeWithFallback(clade: string, via: string[] = []): boolean {
+  for (const c of [clade, ...via]) {
+    if (phyloCtrl?.zoomToClade(c)) return true;
+  }
+  return false;
+}
+
+function zoomClade(clade: string, via: string[] = []) {
+  switchTab('phylo', true);
+  zoomTreeWithFallback(clade, via);
   document.getElementById('panel-phylo')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
 function openCompare(clade: string) {
-  switchTab('compare');
+  switchTab('compare', true);
   compareCtrl?.setPair(clade, '', true);
   document.getElementById('panel-compare')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
-function ensureMap(): Promise<MapCtrl> {
-  if (mapCtrl) { mapCtrl.redraw(); return Promise.resolve(mapCtrl); }
+function ensureMap(sample?: string): Promise<MapCtrl> {
   if (!mapPromise) {
     mapPromise = (async () => {
       await restPromise;
@@ -84,15 +110,36 @@ function ensureMap(): Promise<MapCtrl> {
         DATA,
         tipApi.showTip,
         tipApi.hideTip,
-        (code) => { if (activeTab === 'ancient') syncUrlState('ancient', null, { sample: code }); },
-        openCompare,
+        {
+          onSelectSample: (code) => {
+            activeSample = code;
+            if (activeTab === 'ancient') syncUrlState('ancient', search?.getActiveClade() ?? null, { sample: code });
+          },
+          onOpenClade: (clade, ancestors = []) => {
+            if (!search?.openFromUrl(clade, [...ancestors].reverse())) {
+              search?.open('U5', '', true);
+            }
+          },
+          onZoomTree: (clade, ancestors = []) => {
+            zoomClade(clade, [...ancestors].reverse());
+          },
+          onCompare: openCompare,
+        },
       );
       mapCtrl = ctrl;
       document.body.dataset.ancientReady = 'true';
       return ctrl;
     })();
   }
-  return mapPromise;
+  return mapPromise.then((ctrl) => {
+    if (sample) {
+      activeSample = sample;
+      ctrl.focusSample(sample);
+    } else {
+      ctrl.redraw();
+    }
+    return ctrl;
+  });
 }
 
 function hydrateOverview() {
@@ -143,7 +190,21 @@ async function boot() {
   });
   hydrateOverview();
   initVariantTriage(DATA, zoomClade);
-  document.querySelectorAll<HTMLButtonElement>('[role="tab"]').forEach((b) => { b.onclick = () => switchTab((b.dataset.panel || 'panel-ltt').replace('panel-', '')); });
+  const tabBtns = Array.from(document.querySelectorAll<HTMLButtonElement>('[role="tab"]'));
+  tabBtns.forEach((b, idx) => {
+    b.onclick = () => switchTab((b.dataset.panel || 'panel-ltt').replace('panel-', ''), true);
+    b.addEventListener('keydown', (ev) => {
+      if (ev.key === 'ArrowRight') {
+        const next = tabBtns[(idx + 1) % tabBtns.length];
+        next.focus();
+        switchTab((next.dataset.panel || 'panel-ltt').replace('panel-', ''), true);
+      } else if (ev.key === 'ArrowLeft') {
+        const prev = tabBtns[(idx - 1 + tabBtns.length) % tabBtns.length];
+        prev.focus();
+        switchTab((prev.dataset.panel || 'panel-ltt').replace('panel-', ''), true);
+      }
+    });
+  });
   document.getElementById('glossary-toggle-btn')?.addEventListener('click', () => { const g = document.getElementById('glossary-panel'); if (g) g.hidden = !g.hidden; });
   document.getElementById('glossary-close-btn')?.addEventListener('click', () => { const g = document.getElementById('glossary-panel'); if (g) g.hidden = true; });
 
@@ -154,7 +215,23 @@ async function boot() {
       restReady = true;
       search?.refresh();
       compareCtrl?.refresh();
+    })
+    .catch(() => {
+      restReady = true;
     });
+
+  const variants: UniversalSearchVariant[] = [];
+  for (const c of DATA.lookup) {
+    for (const v of c.own_variants) {
+      variants.push({
+        variant: v.name,
+        clade: c.clade,
+        region: v.region,
+        rate_class: v.rate_class,
+        testers: c.global_testers,
+      });
+    }
+  }
 
   search = initCladeSearch({
     current: 'mtdna-u5',
@@ -163,23 +240,30 @@ async function boot() {
     scope: `Index holds ${DATA.lookup.length} connected U5 subclades.`,
     examples: ['U5b1d1a5', 'U5b1d', 'U5b1b', 'U5a1a', 'U5b2a', 'U5b3'],
     surprise: ['U5b1d1a5', 'U5b1b', 'U5b1c', 'U5b1h', 'U5b2a', 'U5b2c', 'U5a1a', 'U5b3'],
-    getBurials: () => DATA.ancient.geocoded.map((s) => ({ code: s.code, name: s.name, haplogroup: s.haplogroup, year_mean: s.year_mean, country: s.country, site: s.site, culture: s.culture, sex: s.sex })),
+    getBurials: () => [...DATA.ancient.geocoded, ...DATA.ancient.pending_coords].map((s) => ({ code: s.code, name: s.name, haplogroup: s.haplogroup, year_mean: s.year_mean, country: s.country, site: s.site, culture: s.culture, sex: s.sex })),
     getCountries: () => DATA.heatmap.countries.map((country) => ({ country })),
-    onSelectBurial: (code) => { switchTab('ancient'); void ensureMap().then((ctrl) => ctrl?.focusSample(code)); },
-    onSelectCountry: () => switchTab('geo'),
+    getVariants: () => variants,
+    onSelectBurial: (code) => { switchTab('ancient', true); void ensureMap(code); },
+    onSelectCountry: () => switchTab('geo', true),
     onCompare: openCompare,
+    onClose: () => {
+      if (activeTab === 'phylo' && treeClade) {
+        setSuiteClade(treeClade, paths.get(treeClade) ?? []);
+      }
+    },
     model: (clade) => {
       const c = DATA.lookup.find((x) => x.clade.toLowerCase() === clade.toLowerCase());
       if (!c) return null;
       const p = paths.get(c.clade) ?? [c.clade];
-      const nearest = restReady ? findNearestBurials(p, DATA.ancient.geocoded, (k) => paths.get(k), 4) : undefined;
+      const allAnc = [...DATA.ancient.geocoded, ...DATA.ancient.pending_coords];
+      const nearest = restReady ? findNearestBurials(p, allAnc, (k) => paths.get(k), 4) : undefined;
       return {
         clade: c.clade, title: c.clade, region: c.label, formed: c.formed_mean, tmrca: c.tmrca_mean,
         ci: c.tmrca_oldest !== null && c.tmrca_youngest !== null ? [c.tmrca_oldest, c.tmrca_youngest] : null,
         testers: c.global_testers, testersLabel: 'Global U5 testers',
         extraStat: { value: String(c.ie_count), label: 'Ireland-EKA' },
         path: p, nearest,
-        countries: { of: 'country', rows: c.countries.filter((r) => r.prevalence_pct !== null).slice(0, 6).map((r) => ({ country: r.country, pct: r.prevalence_pct!, count: r.count })) },
+        countries: { of: 'country', rows: c.countries.filter((r) => r.prevalence_pct !== null).slice(0, 6).map((r) => ({ country: r.country, pct: r.prevalence_pct!, count: r.count, living: r.est_living_carriers })) },
         actions: [{ label: 'Zoom in Tree', run: () => zoomClade(c.clade) }],
       };
     },
@@ -188,6 +272,7 @@ async function boot() {
   compareCtrl = initMrcaCalculator({
     atlasId: 'mtdna-u5', rootClade: 'U5', testersLabel: 'Global testers',
     defaultA: 'U5b1d1a5', defaultB: 'U5b1c',
+    refYear: Number(m.generated_at_utc.slice(0, 4)) || 2026,
     presets: [
       { a: 'U5b1d1a5', b: 'U5b1c', label: 'U5b1d1a5 vs. U5b1c' },
       { a: 'U5b1d', b: 'U5b1b', label: 'U5b1d vs. U5b1b' },
@@ -195,22 +280,42 @@ async function boot() {
       { a: 'U5b1', b: 'U5b3', label: 'U5b1 vs. U5b3' },
     ],
     getClades: () => DATA.lookup.map((c) => ({ clade: c.clade, label: c.label, testers: c.global_testers, tmrcaMean: c.tmrca_mean, formedMean: c.formed_mean, color: c.color, ancestors: c.ancestors, discoverUrl: c.discover_url })),
-    getBurials: () => DATA.ancient.geocoded.map((s) => ({ code: s.code, name: s.name, haplogroup: s.haplogroup, year_mean: s.year_mean, country: s.country, ancestors: s.ancestors, site: s.site, culture: s.culture, sex: s.sex, ydna: s.haplogroup_y })),
+    getBurials: () => [...DATA.ancient.geocoded, ...DATA.ancient.pending_coords].map((s) => ({ code: s.code, name: s.name, haplogroup: s.haplogroup, year_mean: s.year_mean, country: s.country, ancestors: s.ancestors, site: s.site, culture: s.culture, sex: s.sex, ydna: s.haplogroup_y })),
     getCountriesForPath: (_p, cl) => { const c = DATA.lookup.find((x) => x.clade === cl); return c ? { ofClade: c.clade, isInherited: false, rows: c.countries.map((r) => ({ country: r.country, count: r.count, prevalencePct: r.prevalence_pct })) } : null; },
-    onOpenClade: zoomClade,
-    onOpenBurial: (code) => { switchTab('ancient'); void ensureMap().then((ctrl) => ctrl?.focusSample(code)); },
+    onOpenClade: (clade) => {
+      const hit = DATA.lookup.find((c) => c.clade.toLowerCase() === clade.trim().toLowerCase());
+      const via = hit ? [...orientRootFirst(hit.ancestors, hit.clade)].filter((p) => p !== hit.clade).reverse() : [];
+      search?.openFromUrl(clade, via);
+    },
+    onOpenBurial: (code) => { switchTab('ancient', true); void ensureMap(code); },
   });
 
   mountCiteButton(`U5 & U5b1d1a5 Deep mtDNA Atlas (FTDNA Discover ${m.tree_name}, snapshot ${m.generated_at_utc.slice(0, 10)}). https://davrock.github.io/u5-mtdna-atlas/`);
   wireShareButton('share-view-btn');
   wireKeyboardShortcuts();
-  enableHistory((st: UrlState) => { if (st.tab) switchTab(st.tab); if (st.clade) search?.openFromUrl(st.clade, st.via); });
 
-  const init = readUrlState();
-  switchTab(init.tab || 'ltt');
-  if (init.clade) search?.openFromUrl(init.clade, init.via);
-  if (init.a || init.b) compareCtrl?.setPair(init.a || 'U5b1d1a5', init.b || 'U5b1c', false);
-  if (init.sample && init.tab === 'ancient') void ensureMap().then((ctrl) => ctrl?.focusSample(init.sample!));
+  let resizeTimer: number | null = null;
+  window.addEventListener('resize', () => {
+    if (resizeTimer !== null) window.clearTimeout(resizeTimer);
+    resizeTimer = window.setTimeout(() => {
+      if (activeTab === 'ltt') lttCtrl?.redraw();
+      else if (activeTab === 'phylo') phyloCtrl?.redraw();
+      else if (activeTab === 'ancient') mapCtrl?.redraw();
+      else if (activeTab === 'geo') geoCtrl?.redraw();
+    }, 150);
+  });
+
+  const applyState = (st: UrlState) => {
+    switchTab(st.tab || 'ltt', false);
+    if (st.tab === 'compare' && (st.a || st.b)) compareCtrl?.setPair(st.a || 'U5b1d1a5', st.b || 'U5b1c', false);
+    if (st.tab === 'ancient' && st.sample) void ensureMap(st.sample);
+    if (st.tab === 'phylo' && st.clade) zoomTreeWithFallback(st.clade, st.via);
+    if (st.clade) search?.openFromUrl(st.clade, st.via);
+    else if (st.tab !== 'phylo') setSuiteClade(null);
+  };
+
+  applyState(readUrlState());
+  enableHistory(applyState);
 
   document.body.dataset.atlasReady = 'true';
 }
